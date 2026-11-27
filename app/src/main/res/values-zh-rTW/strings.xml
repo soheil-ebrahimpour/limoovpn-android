@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
-  <string name="app">OConnect</string>
+  <string name="app">Limoo VPN</string>
   <string name="location">位置</string>
   <string name="cant_read_folder">無法讀取檔案目錄</string>
   <string name="cancel">取消</string>

@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
-  <string name="app">OConnect</string>
+  <string name="app">Limoo VPN</string>
   <string name="location">Locaţie</string>
   <string name="cant_read_folder">Directorul nu poate fi citit</string>
   <string name="cancel">Anulare</string>

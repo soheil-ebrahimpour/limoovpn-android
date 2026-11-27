@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
-  <string name="app">OConnect</string>
+  <string name="app">Limoo VPN</string>
   <string name="location">Lokasi</string>
   <string name="cant_read_folder">Gagal membaca direktori</string>
   <string name="cancel">Batal</string>

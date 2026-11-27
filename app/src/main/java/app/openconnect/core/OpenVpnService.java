@@ -61,13 +61,14 @@ public class OpenVpnService extends VpnService {
 
 	public static final String TAG = "OConnect";
 
-	public static final String START_SERVICE = "io.pengyue.oconnect.START_SERVICE";
-	public static final String START_SERVICE_STICKY = "io.pengyue.oconnect.START_SERVICE_STICKY";
-	public static final String ALWAYS_SHOW_NOTIFICATION = "io.pengyue.oconnect.NOTIFICATION_ALWAYS_VISIBLE";
+	public static final String START_SERVICE = "com.limoovpn.connect.START_SERVICE";
+	public static final String START_SERVICE_STICKY = "com.limoovpn.connect.START_SERVICE_STICKY";
+	public static final String ACTION_STOP_LIMOO = "com.limoovpn.connect.STOP_VPN";
+	public static final String ALWAYS_SHOW_NOTIFICATION = "com.limoovpn.connect.NOTIFICATION_ALWAYS_VISIBLE";
 
-	public static final String ACTION_VPN_STATUS = "io.pengyue.oconnect.VPN_STATUS";
-	public static final String EXTRA_CONNECTION_STATE = "io.pengyue.oconnect.connectionState";
-	public static final String EXTRA_UUID = "io.pengyue.oconnect.UUID";
+	public static final String ACTION_VPN_STATUS = "com.limoovpn.connect.VPN_STATUS";
+	public static final String EXTRA_CONNECTION_STATE = "com.limoovpn.connect.connectionState";
+	public static final String EXTRA_UUID = "com.limoovpn.connect.UUID";
 	public static final String PREF_NOTIFY_USER_INPUT = "notify_user_input";
 
 	// These are valid in the CONNECTED state
@@ -292,6 +293,12 @@ public class OpenVpnService extends VpnService {
 		}
 
 		String action = intent.getAction();
+		if (ACTION_STOP_LIMOO.equals(action)) {
+			stopVPN();
+			stopForegroundNotification();
+			stopSelf(startId);
+			return START_NOT_STICKY;
+		}
 		if (START_SERVICE.equals(action)) {
 			return START_NOT_STICKY;
 		} else if (START_SERVICE_STICKY.equals(action)) {

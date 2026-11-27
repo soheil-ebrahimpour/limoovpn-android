@@ -58,7 +58,7 @@ public class TokenImportActivity extends ToolbarActivity {
 
 	public static final String TAG = "OConnect";
 
-	public static final String EXTRA_UUID = "io.pengyue.oconnect.UUID";
+	public static final String EXTRA_UUID = "com.limoovpn.connect.UUID";
 
 	private static final int ALERT_NONE = 0;
 	private static final int ALERT_BAD_TOKEN = 1;

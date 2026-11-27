@@ -81,6 +81,33 @@ public class AuthFormHandler extends UserDialog
 	private static final int BATCH_MODE_EMPTY_ONLY = 1;
 	private static final int BATCH_MODE_ENABLED = 2;
 	private static final int BATCH_MODE_ABORTED = 3;
+	private static volatile String limooUsername;
+	private static volatile String limooPassword;
+
+	/** Supplies portal credentials for one connection attempt without saving them in profile preferences. */
+	public static synchronized void setOneShotCredentials(String username, String password) {
+		limooUsername = username;
+		limooPassword = password;
+	}
+
+	public static synchronized void clearOneShotCredentials() {
+		limooUsername = null;
+		limooPassword = null;
+	}
+
+	private static boolean usernameField(LibOpenConnect.FormOpt opt) {
+		String name = (opt.name == null ? "" : opt.name).trim().toLowerCase(Locale.ROOT);
+		String label = (opt.label == null ? "" : opt.label).replaceFirst("\\s*[:：]\\s*$", "").trim().toLowerCase(Locale.ROOT);
+		return name.equals("username") || name.equals("user") || name.equals("user_name") ||
+				label.equals("username") || label.equals("user name") || label.equals("user");
+	}
+
+	private static boolean passwordField(LibOpenConnect.FormOpt opt) {
+		String name = (opt.name == null ? "" : opt.name).trim().toLowerCase(Locale.ROOT);
+		String label = (opt.label == null ? "" : opt.label).replaceFirst("\\s*[:：]\\s*$", "").trim().toLowerCase(Locale.ROOT);
+		return name.equals("password") || name.equals("passwd") ||
+				label.equals("password") || label.equals("passwd");
+	}
 
 	public AuthFormHandler(SharedPreferences prefs, LibOpenConnect.AuthForm form, boolean authgroupSet,
 			String lastFormDigest) {
@@ -89,7 +116,8 @@ public class AuthFormHandler extends UserDialog
 		mForm = form;
 		mAuthgroupSet = authgroupSet;
 		formPfx = getFormPrefix(mForm);
-		noSave = getBooleanPref("disable_username_caching");
+		noSave = getBooleanPref("disable_username_caching") ||
+				(limooUsername != null && limooPassword != null);
 
 		String s = getStringPref("batch_mode");
 		if (s.equals("empty_only")) {
@@ -474,6 +502,28 @@ public class AuthFormHandler extends UserDialog
 	public Object earlyReturn() {
 		if (setAuthgroup()) {
 			return LibOpenConnect.OC_FORM_RESULT_NEWGROUP;
+		}
+		String user = limooUsername;
+		String pass = limooPassword;
+		if (user != null && pass != null) {
+			boolean foundUser = false, foundPassword = false, allRequiredFilled = true;
+			for (LibOpenConnect.FormOpt opt : mForm.opts) {
+				if ((opt.flags & LibOpenConnect.OC_FORM_OPT_IGNORE) != 0) continue;
+				if (opt.type == LibOpenConnect.OC_FORM_OPT_TEXT || opt.type == LibOpenConnect.OC_FORM_OPT_PASSWORD) {
+					if (usernameField(opt)) { opt.value = user; foundUser = true; }
+					else if (passwordField(opt)) { opt.value = pass; foundPassword = true; }
+					else if (opt.value == null || opt.value.isEmpty()) allRequiredFilled = false;
+				} else if (opt.type == LibOpenConnect.OC_FORM_OPT_SELECT && opt.value == null &&
+						(opt.choices == null || opt.choices.isEmpty())) {
+					allRequiredFilled = false;
+				}
+			}
+			if (foundUser && foundPassword && allRequiredFilled) {
+				synchronized (AuthFormHandler.class) {
+					if (limooUsername == user && limooPassword == pass) clearOneShotCredentials();
+				}
+				return LibOpenConnect.OC_FORM_RESULT_OK;
+			}
 		}
 		if (batchMode != BATCH_MODE_EMPTY_ONLY && batchMode != BATCH_MODE_ENABLED) {
 			return null;

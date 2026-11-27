@@ -48,7 +48,7 @@ import app.openconnect.R;
 public class FeedbackFragment extends Fragment {
 
 	public static final String TAG = "OConnect";
-	public static final String marketURI = "market://details?id=io.pengyue.oconnect";
+	public static final String marketURI = "market://details?id=com.limoovpn.connect";
 
 	/* ask for feedback exactly once, after NAGDAYS && NAGUSES */
 	private static final int nagDays = 14;

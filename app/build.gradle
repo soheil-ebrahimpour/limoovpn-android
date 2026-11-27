@@ -7,8 +7,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.pengyue.oconnect"
-        minSdk = 23
+        applicationId = "com.limoovpn.connect"
+        minSdk = 30
         targetSdk = 36
         versionCode = 1130
         versionName = "1.17.0"
@@ -65,7 +65,7 @@ dependencies {
     implementation fileTree(
             dir: 'libs',
             include: ['*.jar'],
-            exclude: ['openconnect-wrapper.jar', 'stoken-wrapper.jar'])
+            exclude: ['openconnect-wrapper.jar', 'stoken-wrapper.jar', 'acra-4.5.0.jar', 'XposedBridgeApi-54.jar'])
     implementation 'androidx.core:core:1.17.0'
     implementation 'com.google.android.material:material:1.14.0'
     testImplementation 'junit:junit:4.13.2'

@@ -31,7 +31,6 @@ import android.os.Bundle;
 import app.openconnect.core.OpenVpnService;
 import app.openconnect.core.VPNConnector;
 import app.openconnect.fragments.*;
-import app.openconnect.update.GitHubUpdateChecker;
 
 public class MainActivity extends ToolbarActivity {
 
@@ -43,6 +42,12 @@ public class MainActivity extends ToolbarActivity {
 	protected void onCreate(Bundle savedInstanceState) {
 
 		super.onCreate(savedInstanceState);
+		if (!LimooSession.isAuthenticated()) {
+			startActivity(new Intent(this, LimooLoginActivity.class)
+					.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+			finish();
+			return;
+		}
 		setContentView(R.layout.activity_dashboard);
 		applySystemBarInsets();
 		setLightSystemBars(false);
@@ -52,8 +57,6 @@ public class MainActivity extends ToolbarActivity {
 					.replace(R.id.content_frame, new StatusFragment())
 					.commit();
 		}
-
-		FeedbackFragment.recordUse(this, false);
 	}
 
 	private void updateUI(OpenVpnService service) {
@@ -63,7 +66,7 @@ public class MainActivity extends ToolbarActivity {
 	@Override
 	protected void onResume() {
 		super.onResume();
-		GitHubUpdateChecker.checkAutomatically(this);
+		if (!LimooSession.isAuthenticated()) return;
 
 		mConn = new VPNConnector(this, true) {
 			@Override

@@ -54,10 +54,10 @@ public class FileSelect extends ToolbarActivity {
 	public static final String RESULT_DATA = "RESULT_PATH";
 	public static final String START_DATA = "START_DATA";
 	public static final String WINDOW_TITLE = "WINDOW_TILE";
-	public static final String NO_INLINE_SELECTION = "io.pengyue.oconnect.NO_INLINE_SELECTION";
-	public static final String FORCE_INLINE_SELECTION = "io.pengyue.oconnect.FORCE_INLINE_SELECTION";
-	public static final String SHOW_CLEAR_BUTTON = "io.pengyue.oconnect.SHOW_CLEAR_BUTTON";
-	public static final String DO_BASE64_ENCODE = "io.pengyue.oconnect.BASE64ENCODE";
+	public static final String NO_INLINE_SELECTION = "com.limoovpn.connect.NO_INLINE_SELECTION";
+	public static final String FORCE_INLINE_SELECTION = "com.limoovpn.connect.FORCE_INLINE_SELECTION";
+	public static final String SHOW_CLEAR_BUTTON = "com.limoovpn.connect.SHOW_CLEAR_BUTTON";
+	public static final String DO_BASE64_ENCODE = "com.limoovpn.connect.BASE64ENCODE";
 
 	private static final int MAX_FILE_LEN = 32768;
 
