@@ -342,6 +342,13 @@ public class LimooDashboardActivity extends Activity {
 
         LinearLayout heading = new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView protocolIcon = new ImageView(this);
+        protocolIcon.setImageResource(ike ? R.drawable.ic_security_24 : R.drawable.ic_dns_24);
+        protocolIcon.setPadding(dp(9), dp(9), dp(9), dp(9));
+        protocolIcon.setBackgroundResource(R.drawable.bg_dashboard_icon_well);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(38), dp(38));
+        iconParams.setMarginEnd(dp(11));
+        heading.addView(protocolIcon, iconParams);
         heading.addView(text(title, 16, Color.WHITE, true),
                 new LinearLayout.LayoutParams(0, -2, 1));
         TextView state = text("آماده", 11, MUTED, true);
