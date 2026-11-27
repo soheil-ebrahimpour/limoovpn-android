@@ -96,17 +96,24 @@ public class AuthFormHandler extends UserDialog
 	}
 
 	private static boolean usernameField(LibOpenConnect.FormOpt opt) {
-		String name = (opt.name == null ? "" : opt.name).trim().toLowerCase(Locale.ROOT);
-		String label = (opt.label == null ? "" : opt.label).replaceFirst("\\s*[:：]\\s*$", "").trim().toLowerCase(Locale.ROOT);
-		return name.equals("username") || name.equals("user") || name.equals("user_name") ||
-				label.equals("username") || label.equals("user name") || label.equals("user");
+		String name = normalizeCredentialName(opt.name);
+		String label = normalizeCredentialName(opt.label);
+		return name.equals("username") || name.equals("user") || name.equals("login") ||
+				name.equals("userid") || name.equals("userlogin") ||
+				label.equals("username") || label.equals("user") || label.equals("login") ||
+				label.equals("userid") || label.equals("userlogin");
 	}
 
 	private static boolean passwordField(LibOpenConnect.FormOpt opt) {
-		String name = (opt.name == null ? "" : opt.name).trim().toLowerCase(Locale.ROOT);
-		String label = (opt.label == null ? "" : opt.label).replaceFirst("\\s*[:：]\\s*$", "").trim().toLowerCase(Locale.ROOT);
-		return name.equals("password") || name.equals("passwd") ||
-				label.equals("password") || label.equals("passwd");
+		String name = normalizeCredentialName(opt.name);
+		String label = normalizeCredentialName(opt.label);
+		return name.equals("password") || name.equals("passwd") || name.equals("passcode") || name.equals("pwd") ||
+				label.equals("password") || label.equals("passwd") || label.equals("passcode") || label.equals("pwd");
+	}
+
+	private static String normalizeCredentialName(String value) {
+		return value == null ? "" : value.replaceFirst("\\s*[:：]\\s*$", "")
+				.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
 	}
 
 	public AuthFormHandler(SharedPreferences prefs, LibOpenConnect.AuthForm form, boolean authgroupSet,
@@ -592,6 +599,13 @@ public class AuthFormHandler extends UserDialog
 				/* falls through */
 			case LibOpenConnect.OC_FORM_OPT_TEXT:
 				defval = noSave ? "" : getStringPref(formPfx + getOptDigest(opt));
+				// Keep one-shot account values visible in the in-app prompt if the
+				// server asks for any additional field. They are never persisted.
+				if (limooUsername != null && usernameField(opt)) {
+					defval = limooUsername;
+				} else if (limooPassword != null && passwordField(opt)) {
+					defval = limooPassword;
+				}
 				if (defval.equals("")) {
 					if (opt.value != null && !opt.value.equals("")) {
 						defval = opt.value;

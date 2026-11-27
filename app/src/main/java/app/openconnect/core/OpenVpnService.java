@@ -206,7 +206,7 @@ public class OpenVpnService extends VpnService {
 	private PendingIntent getMainActivityIntent() {
 		// Touching "Configure" on the system VPN dialog will restore the app
 		// (same as clicking the launcher icon)
-		Intent intent = new Intent(getBaseContext(), MainActivity.class);
+		Intent intent = new Intent(getBaseContext(), app.openconnect.LimooDashboardActivity.class);
 		intent.setAction(Intent.ACTION_MAIN);
 		intent.addCategory(Intent.CATEGORY_LAUNCHER);
 
