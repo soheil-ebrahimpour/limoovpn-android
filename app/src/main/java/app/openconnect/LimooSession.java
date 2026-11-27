@@ -40,6 +40,8 @@ public final class LimooSession {
         password = pass;
         profile = getObject("/api/portal/me");
         if (!profile.optBoolean("enabled", false)) throw new IOException("این حساب فعلاً غیرفعال است.");
+        DiagnosticReporter.breadcrumb("portal_profile_loaded");
+        uploadPendingDiagnostic();
         return profile;
     }
 
@@ -74,6 +76,10 @@ public final class LimooSession {
     public static String username() { return username; }
     public static String password() { return password; }
     public static JSONObject profile() { return profile; }
+
+    static void uploadPendingDiagnostic() {
+        DiagnosticReporter.postPending(cookie, csrf);
+    }
 
     public static JSONArray servers(String protocol) {
         JSONObject data = profile;

@@ -19,6 +19,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,9 +30,11 @@ public class LimooLoginActivity extends Activity {
     private TextInputEditText passwordInput;
     private MaterialButton loginButton;
     private TextView errorText;
+    private SwitchMaterial diagnosticsSwitch;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        DiagnosticReporter.breadcrumb("login_screen");
         setBars();
         if (LimooSession.isAuthenticated()) { openDashboard(); return; }
         setContentView(buildPage());
@@ -82,6 +85,20 @@ public class LimooLoginActivity extends Activity {
 
         errorText = text("", 13, 0xFFFF8998, false); errorText.setVisibility(View.GONE);
         fields.addView(errorText, matchWrap());
+        diagnosticsSwitch = new SwitchMaterial(this);
+        diagnosticsSwitch.setText("ارسال گزارش خطا برای نسخهٔ آزمایشی");
+        diagnosticsSwitch.setTextColor(0xFFDCE7F7);
+        diagnosticsSwitch.setTextSize(12);
+        diagnosticsSwitch.setChecked(DiagnosticReporter.isEnabled(this));
+        diagnosticsSwitch.setOnCheckedChangeListener((button, checked) ->
+                DiagnosticReporter.setEnabled(this, checked));
+        LinearLayout.LayoutParams diagnosticsParams = matchWrap();
+        diagnosticsParams.topMargin = dp(14);
+        fields.addView(diagnosticsSwitch, diagnosticsParams);
+        TextView diagnosticsPrivacy = text("اختیاریه؛ در صورت خطا، نوع خطا، مسیر کد و نسخهٔ اندروید به سرور Limoo فرستاده می‌شه. رمز و نام کاربری داخل گزارش نیست.",
+                10, 0xFF9DAFC8, false);
+        diagnosticsPrivacy.setPadding(0, dp(4), 0, 0);
+        fields.addView(diagnosticsPrivacy, matchWrap());
         loginButton = new MaterialButton(this); loginButton.setText("ورود به حساب"); loginButton.setTextSize(15); loginButton.setCornerRadius(dp(15));
         LinearLayout.LayoutParams buttonParams = matchWrap(); buttonParams.height = dp(52); buttonParams.topMargin = dp(16); fields.addView(loginButton, buttonParams);
         loginButton.setOnClickListener(v -> login());

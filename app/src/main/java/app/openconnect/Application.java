@@ -31,6 +31,8 @@ public class Application extends android.app.Application {
 
 	public void onCreate() {
 		super.onCreate();
+		DiagnosticReporter.install(this);
+		DiagnosticReporter.breadcrumb("app_start");
 
 		System.loadLibrary("openconnect");
 		System.loadLibrary("stoken");

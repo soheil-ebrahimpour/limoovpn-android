@@ -138,14 +138,18 @@ public class LimooDashboardActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        DiagnosticReporter.breadcrumb("dashboard_create_start");
         if (!LimooSession.isAuthenticated()) { goLogin(); return; }
         Window window = getWindow();
         window.setStatusBarColor(0xFF102343);
         window.setNavigationBarColor(INK);
         vpnManager = getSystemService(VpnManager.class);
+        DiagnosticReporter.breadcrumb("dashboard_vpn_manager_ready");
         autoFailover = getPreferences(MODE_PRIVATE).getBoolean("auto_failover", true);
         account = LimooSession.profile();
+        DiagnosticReporter.breadcrumb("dashboard_screen_build_start");
         buildScreen(account);
+        DiagnosticReporter.breadcrumb("dashboard_screen_build_done");
     }
 
     private void buildScreen(JSONObject data) {
@@ -283,7 +287,9 @@ public class LimooDashboardActivity extends Activity {
 
         setContentView(scroll);
         updateConnectionUi();
+        DiagnosticReporter.breadcrumb("dashboard_screen_attached");
         startServerProbes();
+        DiagnosticReporter.breadcrumb("server_probes_started");
     }
 
     private void addConnectionStatusCard(LinearLayout page) {
@@ -605,6 +611,7 @@ public class LimooDashboardActivity extends Activity {
                     } catch (Exception e) {
                         busy = false;
                         ikeStartRequested = false;
+                        DiagnosticReporter.reportHandled(this, e, "ikev2_profile_error");
                         handleAttemptFailure(message(e));
                     }
                 });
@@ -612,6 +619,7 @@ public class LimooDashboardActivity extends Activity {
                 runOnUiThread(() -> {
                     busy = false;
                     ikeStartRequested = false;
+                    DiagnosticReporter.reportHandled(this, e, "ikev2_setup_error");
                     handleAttemptFailure(message(e));
                 });
             }
@@ -661,6 +669,7 @@ public class LimooDashboardActivity extends Activity {
             else startOpenConnectService();
         } catch (Exception e) {
             AuthFormHandler.clearOneShotCredentials();
+            DiagnosticReporter.reportHandled(this, e, "ocserv_profile_error");
             handleAttemptFailure(message(e));
         }
     }
@@ -677,6 +686,7 @@ public class LimooDashboardActivity extends Activity {
             updateConnectionUi();
         } catch (Exception e) {
             AuthFormHandler.clearOneShotCredentials();
+            DiagnosticReporter.reportHandled(this, e, "ocserv_start_error");
             handleAttemptFailure(message(e));
         }
     }
@@ -732,6 +742,7 @@ public class LimooDashboardActivity extends Activity {
                     setConnectionMessage("اطلاعات حساب به‌روز شد.", "", MINT);
                 });
             } catch (Exception e) {
+                DiagnosticReporter.reportHandled(this, e, "profile_refresh_error");
                 runOnUiThread(() -> showConnectionError(message(e)));
             } finally {
                 runOnUiThread(() -> {
@@ -984,8 +995,10 @@ public class LimooDashboardActivity extends Activity {
 
     private void bindOpenConnect() {
         if (openConnect != null) return;
+        DiagnosticReporter.breadcrumb("openconnect_bind_start");
         openConnect = new VPNConnector(this, true) {
             @Override public void onUpdate(OpenVpnService service) {
+                DiagnosticReporter.breadcrumb("openconnect_service_connected");
                 service.startActiveDialog(LimooDashboardActivity.this);
                 ocState = service.getConnectionState();
                 updateConnectionUi();
