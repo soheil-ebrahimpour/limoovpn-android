@@ -77,9 +77,48 @@ public final class LimooSession {
 
     public static JSONArray servers(String protocol) {
         JSONObject data = profile;
-        return data == null ? new JSONArray() : data.optJSONObject("serversByProtocol") == null
-                ? new JSONArray() : data.optJSONObject("serversByProtocol").optJSONArray(protocol) == null
-                ? new JSONArray() : data.optJSONObject("serversByProtocol").optJSONArray(protocol);
+        if (data == null || !allowsProtocol(data, protocol)) return new JSONArray();
+
+        JSONObject enabled = data.optJSONObject("enabledProtocols");
+        if (enabled != null && enabled.has(protocol) && !enabled.optBoolean(protocol)) return new JSONArray();
+
+        JSONObject byProtocol = data.optJSONObject("serversByProtocol");
+        JSONArray configured = byProtocol == null ? null : byProtocol.optJSONArray(protocol);
+        if (configured != null && configured.length() > 0) return configured;
+
+        // Older portal deployments return the account's domains but not the newer
+        // per-protocol endpoint map. Build the same endpoint shape locally so the
+        // client still exposes connect controls while the backend is being updated.
+        JSONArray fallback = new JSONArray();
+        addFallbackEndpoint(fallback, data.optString("domain", ""), "primary", protocol);
+        String alternate = data.optString("alternateDomain", "");
+        if (!alternate.equals(data.optString("domain", ""))) {
+            addFallbackEndpoint(fallback, alternate, "secondary", protocol);
+        }
+        return fallback;
+    }
+
+    private static boolean allowsProtocol(JSONObject data, String protocol) {
+        JSONArray protocols = data.optJSONArray("protocols");
+        if (protocols == null) return false;
+        for (int i = 0; i < protocols.length(); i++) {
+            if (protocol.equals(protocols.optString(i))) return true;
+        }
+        return false;
+    }
+
+    private static void addFallbackEndpoint(JSONArray endpoints, String rawHost, String id, String protocol) {
+        String host = rawHost == null ? "" : rawHost.trim();
+        if (host.startsWith("https://")) host = host.substring(8);
+        else if (host.startsWith("http://")) host = host.substring(7);
+        while (host.endsWith("/")) host = host.substring(0, host.length() - 1);
+        if (host.isEmpty()) return;
+        try {
+            JSONObject endpoint = new JSONObject().put("id", id).put("label", id).put("host", host);
+            if ("ikev2".equals(protocol)) endpoint.put("ports", new JSONArray().put(500).put(4500));
+            else endpoint.put("port", 8443).put("url", "https://" + host + ":8443/");
+            endpoints.put(endpoint);
+        } catch (org.json.JSONException ignored) { }
     }
 
     public static byte[] getBytes(String path) throws Exception {

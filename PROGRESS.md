@@ -22,3 +22,4 @@ One Android app with account sign-in before the VPN controls appear. After login
 - Removed the original crash-report upload setup, automatic update check on launch, quick-settings bypass path, boot auto-connect receiver, and Xposed VPN-confirmation bypass from the user-facing build.
 - Built `app/build/outputs/apk/debug/app-debug.apk` successfully with Gradle (`assembleDebug`, 38 tasks). APK package is `com.limoovpn.connect`, min SDK 30, target SDK 36, size about 29 MiB.
 - This is a debug-signed test APK. No Android device/emulator is attached to this development environment, so the VPN login/connection flow still needs an on-device test.
+- Follow-up: the first installed build showed no connect cards on older portal API deployments that omit `serversByProtocol`. Added a client fallback that builds protocol endpoints from `domain` and `alternateDomain`; incremented app version to 1.17.1 for in-place update testing.
