@@ -22,6 +22,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.widget.ArrayAdapter;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -165,6 +166,14 @@ public class LimooDashboardActivity extends Activity {
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView brandMark = new ImageView(this);
+        brandMark.setImageResource(R.drawable.ic_brand_mark);
+        brandMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        brandMark.setPadding(dp(5), dp(5), dp(5), dp(5));
+        brandMark.setBackground(roundRect(0xFFEAF1FF, dp(14)));
+        LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(42), dp(42));
+        markParams.setMarginEnd(dp(11));
+        header.addView(brandMark, markParams);
         TextView brand = text("Limoo VPN", 19, Color.WHITE, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         MaterialButton logout = new MaterialButton(this, null,
@@ -286,6 +295,12 @@ public class LimooDashboardActivity extends Activity {
         page.addView(systemNote);
 
         setContentView(scroll);
+        for (int i = 0; i < page.getChildCount(); i++) {
+            View child = page.getChildAt(i);
+            child.setAlpha(0f);
+            child.setTranslationY(dp(10));
+            child.animate().alpha(1f).translationY(0f).setStartDelay(i * 65L).setDuration(380L).start();
+        }
         updateConnectionUi();
         DiagnosticReporter.breadcrumb("dashboard_screen_attached");
         startServerProbes();
@@ -354,7 +369,7 @@ public class LimooDashboardActivity extends Activity {
         }
         Spinner spinner = new Spinner(this);
         ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
-                android.R.layout.simple_spinner_item, labels) {
+                android.R.layout.simple_spinner_item, new ArrayList<>(java.util.Arrays.asList(labels))) {
             @Override public View getView(int position, View convertView, android.view.ViewGroup parent) {
                 TextView view = (TextView)super.getView(position, convertView, parent);
                 view.setTextColor(Color.WHITE);
@@ -1072,6 +1087,13 @@ public class LimooDashboardActivity extends Activity {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setShape(GradientDrawable.OVAL);
         drawable.setColor(color);
+        return drawable;
+    }
+
+    private GradientDrawable roundRect(int color, int radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(radius);
         return drawable;
     }
 

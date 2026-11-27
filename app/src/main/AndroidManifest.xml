@@ -17,9 +17,9 @@
     <application
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="false"
-        android:icon="@drawable/ic_limoovpn_launcher"
+        android:icon="@mipmap/ic_launcher"
         android:label="Limoo VPN"
-        android:roundIcon="@drawable/ic_limoovpn_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.OConnect"
         android:name="app.openconnect.Application" >

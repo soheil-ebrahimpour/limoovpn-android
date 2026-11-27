@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -58,10 +59,13 @@ public class LimooLoginActivity extends Activity {
         content.setPadding(dp(24), dp(32), dp(24), dp(30));
         scroll.addView(content);
 
-        TextView logo = new TextView(this);
-        logo.setText("L"); logo.setTextColor(Color.WHITE); logo.setTextSize(30); logo.setTypeface(null, Typeface.BOLD);
-        logo.setGravity(Gravity.CENTER); logo.setBackground(circle(Color.rgb(75, 134, 255)));
-        content.addView(logo, new LinearLayout.LayoutParams(dp(66), dp(66)));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.ic_brand_mark);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        logo.setPadding(dp(10), dp(10), dp(10), dp(10));
+        logo.setBackground(roundRect(0xFFEAF1FF, dp(22)));
+        logo.setElevation(dp(8));
+        content.addView(logo, new LinearLayout.LayoutParams(dp(82), dp(82)));
 
         TextView title = text("اتصال امن، ساده و یک‌جا", 24, Color.WHITE, true);
         title.setGravity(Gravity.CENTER); title.setPadding(0, dp(24), 0, dp(7)); content.addView(title);
@@ -106,6 +110,12 @@ public class LimooLoginActivity extends Activity {
 
         TextView privacy = text("نام کاربری و رمز فقط برای ورود و ساخت اتصال استفاده می‌شن و داخل گوشی ذخیره نمی‌شن.", 11, 0xFF9DAFC8, false);
         privacy.setGravity(Gravity.CENTER); privacy.setPadding(dp(14), dp(17), dp(14), 0); content.addView(privacy);
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View child = content.getChildAt(i);
+            child.setAlpha(0f);
+            child.setTranslationY(dp(12));
+            child.animate().alpha(1f).translationY(0f).setStartDelay(i * 55L).setDuration(360L).start();
+        }
         return scroll;
     }
 
@@ -147,6 +157,9 @@ public class LimooLoginActivity extends Activity {
     }
     private GradientDrawable circle(int color) {
         GradientDrawable d = new GradientDrawable(); d.setShape(GradientDrawable.OVAL); d.setColor(color); return d;
+    }
+    private GradientDrawable roundRect(int color, int radius) {
+        GradientDrawable d = new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); return d;
     }
 
     @Override protected void onDestroy() { executor.shutdownNow(); super.onDestroy(); }
