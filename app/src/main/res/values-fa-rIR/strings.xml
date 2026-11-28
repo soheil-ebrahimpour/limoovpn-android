@@ -1,4 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+  <string name="quick_settings_label">اتصال Limoo VPN</string>
+  <string name="widget_connection_label">اتصال Limoo VPN</string>
+  <string name="widget_connection_description">اتصال یا قطع اتصال حساب Limoo VPN</string>
   <!--OpenConnect preference strings-->
 </resources>

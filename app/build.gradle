@@ -10,8 +10,8 @@ android {
         applicationId = "com.limoovpn.connect"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1134
-        versionName = "1.17.4"
+        versionCode = 1139
+        versionName = "1.18.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures {

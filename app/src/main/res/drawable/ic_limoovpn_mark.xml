@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="48dp"
+    android:viewportWidth="64"
+    android:viewportHeight="48">
+    <!-- Two clean lime cross-sections echo the OO in LIMOO. -->
+    <path android:fillColor="#122343" android:pathData="M16,24m-15,0a15,15 0,1 1,30 0a15,15 0,1 1,-30 0" />
+    <path android:fillColor="#D9EF00" android:pathData="M16,24m-13.5,0a13.5,13.5 0,1 1,27 0a13.5,13.5 0,1 1,-27 0" />
+    <path android:fillColor="#122343" android:pathData="M16,24m-11.5,0a11.5,11.5 0,1 1,23 0a11.5,11.5 0,1 1,-23 0" />
+    <path android:fillColor="#D9EF00" android:pathData="M16,24m-9.5,0a9.5,9.5 0,1 1,19 0a9.5,9.5 0,1 1,-19 0" />
+    <path android:strokeColor="#122343" android:strokeWidth="1.25" android:strokeLineCap="round"
+        android:pathData="M16,14.5v6M16,27.5v6M6.5,24h6M19.5,24h6M9.3,17.3l4.3,4.3M18.4,26.4l4.3,4.3M9.3,30.7l4.3,-4.3M18.4,21.6l4.3,-4.3" />
+    <path android:fillColor="#D9EF00" android:pathData="M16,24m-3.1,0a3.1,3.1 0,1 1,6.2 0a3.1,3.1 0,1 1,-6.2 0" />
+
+    <path android:fillColor="#122343" android:pathData="M48,24m-15,0a15,15 0,1 1,30 0a15,15 0,1 1,-30 0" />
+    <path android:fillColor="#D9EF00" android:pathData="M48,24m-13.5,0a13.5,13.5 0,1 1,27 0a13.5,13.5 0,1 1,-27 0" />
+    <path android:fillColor="#122343" android:pathData="M48,24m-11.5,0a11.5,11.5 0,1 1,23 0a11.5,11.5 0,1 1,-23 0" />
+    <path android:fillColor="#D9EF00" android:pathData="M48,24m-9.5,0a9.5,9.5 0,1 1,19 0a9.5,9.5 0,1 1,-19 0" />
+    <path android:strokeColor="#122343" android:strokeWidth="1.25" android:strokeLineCap="round"
+        android:pathData="M48,14.5v6M48,27.5v6M38.5,24h6M51.5,24h6M41.3,17.3l4.3,4.3M50.4,26.4l4.3,4.3M41.3,30.7l4.3,-4.3M50.4,21.6l4.3,-4.3" />
+    <path android:fillColor="#D9EF00" android:pathData="M48,24m-3.1,0a3.1,3.1 0,1 1,6.2 0a3.1,3.1 0,1 1,-6.2 0" />
+</vector>

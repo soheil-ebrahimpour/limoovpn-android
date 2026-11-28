@@ -96,6 +96,29 @@
             </intent-filter>
         </activity>
         <activity android:name="app.openconnect.LimooDashboardActivity" android:exported="false" />
+
+        <service
+            android:name="app.openconnect.LimooQuickSettingsTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_power_settings_new_24"
+            android:label="@string/quick_settings_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name="app.openconnect.LimooConnectionWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_connection_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_connection_info" />
+        </receiver>
         <activity
             android:name="app.openconnect.MainActivity"
             android:exported="false"

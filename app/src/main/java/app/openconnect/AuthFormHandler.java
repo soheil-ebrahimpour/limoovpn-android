@@ -27,6 +27,7 @@ package app.openconnect;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -83,32 +84,36 @@ public class AuthFormHandler extends UserDialog
 	private static final int BATCH_MODE_ABORTED = 3;
 	private static volatile String limooUsername;
 	private static volatile String limooPassword;
+	private static final HashSet<String> autoSubmittedForms = new HashSet<>();
 
 	/** Supplies portal credentials for one connection attempt without saving them in profile preferences. */
 	public static synchronized void setOneShotCredentials(String username, String password) {
 		limooUsername = username;
 		limooPassword = password;
+		autoSubmittedForms.clear();
 	}
 
 	public static synchronized void clearOneShotCredentials() {
 		limooUsername = null;
 		limooPassword = null;
+		autoSubmittedForms.clear();
 	}
 
 	private static boolean usernameField(LibOpenConnect.FormOpt opt) {
 		String name = normalizeCredentialName(opt.name);
 		String label = normalizeCredentialName(opt.label);
 		return name.equals("username") || name.equals("user") || name.equals("login") ||
-				name.equals("userid") || name.equals("userlogin") ||
+				name.equals("userid") || name.equals("userlogin") || name.equals("uname") ||
 				label.equals("username") || label.equals("user") || label.equals("login") ||
-				label.equals("userid") || label.equals("userlogin");
+				label.equals("userid") || label.equals("userlogin") || label.equals("uname");
 	}
 
 	private static boolean passwordField(LibOpenConnect.FormOpt opt) {
 		String name = normalizeCredentialName(opt.name);
 		String label = normalizeCredentialName(opt.label);
-		return name.equals("password") || name.equals("passwd") || name.equals("passcode") || name.equals("pwd") ||
-				label.equals("password") || label.equals("passwd") || label.equals("passcode") || label.equals("pwd");
+		return name.equals("password") || name.equals("passwd") || name.equals("pass") ||
+				name.equals("passcode") || name.equals("pwd") || label.equals("password") ||
+				label.equals("passwd") || label.equals("pass") || label.equals("passcode") || label.equals("pwd");
 	}
 
 	private static String normalizeCredentialName(String value) {
@@ -513,22 +518,32 @@ public class AuthFormHandler extends UserDialog
 		String user = limooUsername;
 		String pass = limooPassword;
 		if (user != null && pass != null) {
-			boolean foundUser = false, foundPassword = false, allRequiredFilled = true;
+			boolean foundUser = false, foundPassword = false, hasCredentialField = false;
+			boolean allRequiredFilled = true;
 			for (LibOpenConnect.FormOpt opt : mForm.opts) {
 				if ((opt.flags & LibOpenConnect.OC_FORM_OPT_IGNORE) != 0) continue;
 				if (opt.type == LibOpenConnect.OC_FORM_OPT_TEXT || opt.type == LibOpenConnect.OC_FORM_OPT_PASSWORD) {
-					if (usernameField(opt)) { opt.value = user; foundUser = true; }
-					else if (passwordField(opt)) { opt.value = pass; foundPassword = true; }
+					if (usernameField(opt)) { opt.value = user; foundUser = true; hasCredentialField = true; }
+					else if (passwordField(opt)) { opt.value = pass; foundPassword = true; hasCredentialField = true; }
 					else if (opt.value == null || opt.value.isEmpty()) allRequiredFilled = false;
 				} else if (opt.type == LibOpenConnect.OC_FORM_OPT_SELECT && opt.value == null &&
 						(opt.choices == null || opt.choices.isEmpty())) {
 					allRequiredFilled = false;
 				}
 			}
-			if (foundUser && foundPassword && allRequiredFilled) {
+			// Some ocserv deployments split username and password into separate
+			// XML forms. Submit either known field automatically and retain the
+			// one-shot credentials for the next form in the same connection.
+			if (hasCredentialField && allRequiredFilled) {
+				String credentialKind = foundUser && foundPassword ? "both" : foundUser ? "username" : "password";
 				synchronized (AuthFormHandler.class) {
-					if (limooUsername == user && limooPassword == pass) clearOneShotCredentials();
+					if (!autoSubmittedForms.add(formPfx + credentialKind)) {
+						Log.w(TAG, "Repeated OpenConnect credential form; aborting automatic retry");
+						return LibOpenConnect.OC_FORM_RESULT_CANCELLED;
+					}
 				}
+				Log.i(TAG, "Auto-submitting OpenConnect credentials (username=" + foundUser +
+						", password=" + foundPassword + ")");
 				return LibOpenConnect.OC_FORM_RESULT_OK;
 			}
 		}
