@@ -2,6 +2,13 @@ plugins {
     id 'com.android.application'
 }
 
+// Read release-signing secrets from local.properties (gitignored) so they never enter version control.
+def signingProps = new Properties()
+def signingPropsFile = rootProject.file('local.properties')
+if (signingPropsFile.exists()) {
+    signingProps.load(new FileInputStream(signingPropsFile))
+}
+
 android {
     namespace = 'app.openconnect'
     compileSdk = 36
@@ -31,11 +38,12 @@ android {
     }
     signingConfigs {
         release {
-            if (project.hasProperty('KEYSTORE_FILE')) {
-                storeFile file(KEYSTORE_FILE)
-                storePassword KEYSTORE_PASSWORD
-                keyAlias KEYSTORE_ALIAS
-                keyPassword KEYSTORE_KEY_PASSWORD
+            def store = signingProps.getProperty('KEYSTORE_FILE')
+            if (store) {
+                storeFile rootProject.file(store)
+                storePassword signingProps.getProperty('KEYSTORE_PASSWORD')
+                keyAlias signingProps.getProperty('KEYSTORE_ALIAS')
+                keyPassword signingProps.getProperty('KEYSTORE_KEY_PASSWORD')
             }
         }
     }
@@ -43,7 +51,7 @@ android {
         release {
             minifyEnabled = false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            if (project.hasProperty('KEYSTORE_FILE')) {
+            if (signingProps.getProperty('KEYSTORE_FILE')) {
                 signingConfig = signingConfigs.release
             }
         }

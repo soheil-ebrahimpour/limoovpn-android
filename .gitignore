@@ -7,3 +7,8 @@
 /captures
 .externalNativeBuild
 .*.sw*
+
+# Release signing material — never commit
+*.jks
+*.keystore
+/signing.properties
