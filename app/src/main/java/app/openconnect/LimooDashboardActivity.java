@@ -877,6 +877,16 @@ public class LimooDashboardActivity extends Activity {
         return value == null || value.trim().isEmpty() ? "—" : value.trim();
     }
 
+    private String persianDigits(long value) {
+        if (englishUi) return Long.toString(value);
+        char[] digits = new char[]{'۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'};
+        StringBuilder result = new StringBuilder();
+        for (char c : Long.toString(value).toCharArray()) {
+            result.append(c >= '0' && c <= '9' ? digits[c - '0'] : c);
+        }
+        return result.toString();
+    }
+
     private String dataAmount(long bytes) {
         if (bytes <= 0) return "—";
         return englishUi
@@ -1319,9 +1329,27 @@ public class LimooDashboardActivity extends Activity {
         if (expiryText != null) {
             long expires = data.optLong("expiresAt", 0);
             expiryText.setVisibility(expires > 0 ? View.VISIBLE : View.GONE);
-            if (expires > 0) expiryText.setText(LimooUi.text(this, "اعتبار تا ") + DateFormat.getDateInstance(
-                    englishUi ? DateFormat.MEDIUM : DateFormat.MEDIUM,
-                    englishUi ? Locale.US : new Locale("fa", "IR")).format(new Date(expires * 1000)));
+            if (expires > 0) {
+                String date = DateFormat.getDateInstance(DateFormat.MEDIUM,
+                        englishUi ? Locale.US : new Locale("fa", "IR")).format(new Date(expires * 1000));
+                long remaining = expires * 1000L - System.currentTimeMillis();
+                String countdown;
+                int countdownColor;
+                if (remaining <= 0) {
+                    countdown = LimooUi.text(this, "منقضی شده");
+                    countdownColor = 0xFFFF8998;
+                } else {
+                    long days = remaining / 86_400_000L;
+                    long hours = (remaining % 86_400_000L) / 3_600_000L;
+                    long minutes = (remaining % 3_600_000L) / 60_000L;
+                    if (days > 0) countdown = englishUi ? days + " days left" : persianDigits(days) + " روز باقی مانده";
+                    else if (hours > 0) countdown = englishUi ? hours + " hours left" : persianDigits(hours) + " ساعت باقی مانده";
+                    else countdown = englishUi ? minutes + " min left" : persianDigits(minutes) + " دقیقه باقی مانده";
+                    countdownColor = days <= 3 ? 0xFFFFD479 : MUTED;
+                }
+                expiryText.setText(LimooUi.text(this, "اعتبار تا ") + date + " · " + countdown);
+                expiryText.setTextColor(countdownColor);
+            }
         }
     }
 

@@ -136,6 +136,7 @@ final class LimooUi {
         add("حساب فعاله", "Account active");
         add("حساب غیرفعاله؛ وضعیت تمدید رو بررسی کن.", "Account is disabled. Check your renewal status.");
         add("اعتبار حسابت تموم شده؛ برای تمدید اقدام کن.", "Your subscription has expired. Renew to reconnect.");
+        add("منقضی شده", "Expired");
         add("حجم حسابت تموم شده؛ برای تمدید یا خرید حجم اقدام کن.", "Your data is used up. Renew or add more data.");
         add("اتصال ناموفق بود؛ دوباره تلاش کن.", "Connection failed. Please try again.");
         add("آدرس والت", "Wallet address"); add("آدرس والت", "Wallet address");
