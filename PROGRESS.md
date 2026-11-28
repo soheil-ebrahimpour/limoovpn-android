@@ -11,7 +11,7 @@ One Android app with account sign-in before the VPN controls appear. After login
 - [x] 3. Fetch per-protocol server lists/account status and build the phone dashboard.
 - [x] 4. Connect IKEv2 through Android's native VPN APIs and OpenConnect through the in-app engine.
 - [x] 5. Add the VPN traffic disclosure, remove unrelated telemetry/update checks, and protect access behind login.
-- [x] 6. Build a debug APK, inspect its package metadata, and provide it for installation.
+- [x] 6. Build a release-signed APK, inspect its package metadata, and publish it on GitHub Releases.
 
 ## Findings
 
