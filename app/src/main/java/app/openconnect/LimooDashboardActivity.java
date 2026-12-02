@@ -1035,7 +1035,7 @@ public class LimooDashboardActivity extends Activity {
     private void openPortal() {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW,
-                    android.net.Uri.parse("https://portal.limoovpn.com")));
+                    android.net.Uri.parse("https://accounts.limoovpn.com")));
         } catch (Exception error) {
             Toast.makeText(this, LimooUi.text(this, "پنل کاربری باز نشد."), Toast.LENGTH_SHORT).show();
         }

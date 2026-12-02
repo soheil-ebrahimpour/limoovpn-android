@@ -21,7 +21,7 @@ import java.util.UUID;
 
 /** Portal session with credentials protected by Android Keystore encryption. */
 public final class LimooSession {
-    public static final String API_BASE = "https://portal.limoovpn.com";
+    public static final String API_BASE = "https://api.limoovpn.com";
     private static volatile String cookie = "";
     private static volatile String csrf = "";
     private static volatile String username = "";
