@@ -37,13 +37,10 @@ import android.app.AlertDialog;
 import android.app.AlertDialog.Builder;
 import android.app.Fragment;
 import android.app.FragmentTransaction;
-import android.Manifest;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Environment;
 import android.util.Base64;
-import android.widget.Toast;
 import app.openconnect.fragments.FileSelectionFragment;
 import app.openconnect.fragments.InlineFileTab;
 import app.openconnect.core.StreamUtils;
@@ -60,7 +57,6 @@ public class FileSelect extends ToolbarActivity {
 	public static final String DO_BASE64_ENCODE = "com.limoovpn.connect.BASE64ENCODE";
 
 	private static final int MAX_FILE_LEN = 32768;
-
 	private FileSelectionFragment mFSFragment;
 	private InlineFileTab mInlineFragment;
 	private String mData;
@@ -73,10 +69,6 @@ public class FileSelect extends ToolbarActivity {
 	private boolean mShowClear;
 	private boolean mBase64Encode;
 	private boolean mTabsConfigured;
-
-	private static final int REQUEST_READ_STORAGE = 1;
-	
-		
 	public void onCreate(Bundle savedInstanceState)
 	{
 		super.onCreate(savedInstanceState); 
@@ -103,27 +95,7 @@ public class FileSelect extends ToolbarActivity {
 		mShowClear = getIntent().getBooleanExtra(SHOW_CLEAR_BUTTON, false);
 		mBase64Encode = getIntent().getBooleanExtra(DO_BASE64_ENCODE, false);
 
-		if (android.os.Build.VERSION.SDK_INT <= android.os.Build.VERSION_CODES.S_V2 &&
-				checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) !=
-				PackageManager.PERMISSION_GRANTED) {
-			requestPermissions(new String[] { Manifest.permission.READ_EXTERNAL_STORAGE },
-					REQUEST_READ_STORAGE);
-		} else {
-			setupTabs();
-		}
-	}
-
-	@Override
-	public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-		super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-		if (requestCode == REQUEST_READ_STORAGE) {
-			if (grantResults.length == 0 ||
-					grantResults[0] != PackageManager.PERMISSION_GRANTED) {
-				Toast.makeText(this, R.string.file_access_unavailable,
-						Toast.LENGTH_LONG).show();
-			}
-			setupTabs();
-		}
+		setupTabs();
 	}
 
 	private void setupTabs() {

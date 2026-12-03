@@ -646,6 +646,18 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 		}
 		addSubnetRoutes(b, ip, subnets);
 
+		/* Limoo: keep Iranian sites and apps on the local network instead of the tunnel. */
+		if (Build.VERSION.SDK_INT >= 33 && mAppPrefs.getBoolean("bypass_iran", true)) {
+			int excluded = 0;
+			for (android.net.IpPrefix prefix : app.openconnect.IranBypass.prefixes(mContext)) {
+				try {
+					b.excludeRoute(prefix);
+					excluded++;
+				} catch (Exception ignored) { }
+			}
+			log("ROUTE: bypass Iran enabled, excluded " + excluded + " IPv4 prefixes");
+		}
+
 		/* DNS */
 
 		for (String s : dns) {

@@ -12,12 +12,16 @@ final class LimooUi {
 
     static {
         add("اتصال امن و ساده", "Secure VPN, made simple");
-        add("با یک لمس وصل شو؛ انتخاب سرور رو هم می‌تونی خودکار بسپری به اپ.", "Connect with one tap, or choose a server yourself.");
+        add("برای اتصال، دکمه را بزن.", "Tap the button to connect.");
         add("وضعیت حساب در حال بارگذاری…", "Loading account status…");
         add("اتصال داخلی اندروید؛ برنامهٔ دیگری لازم نیست.", "Built-in Android VPN. No extra app needed.");
         add("تونل OpenConnect با ورود امن حساب خودت.", "OpenConnect tunnel using your secure account sign-in.");
         add("اطلاعات اتصال از پنل کامل دریافت نشد.", "Connection details are incomplete.");
-        add("به‌روزرسانی رو بزن. اگر همچنان این پیام رو دیدی، دسترسی پروتکل و دامنهٔ سرور باید در پنل بررسی بشه.", "Refresh your account. If this continues, check protocol access and server domains in the portal.");
+        add("سروری برای اتصال پیدا نشد.", "No server is available to connect.");
+        add("اندروید فقط یک‌بار اجازهٔ VPN می‌پرسد.", "Android asks for VPN permission once.");
+        add("پس از قطعی ناخواسته دوباره وصل می‌شود.", "Reconnects after an unexpected drop.");
+        add("اگر سروری پاسخ نداد، بعدی را امتحان می‌کند.", "Tries the next server if one doesn't respond.");
+        add("به‌روزرسانی کن.", "Refresh the page.");
         add("فقط بار اول، اندروید اجازهٔ VPN رو می‌پرسه؛ بعدش به همین صفحه برمی‌گردی.", "Android asks for VPN permission once, then returns here.");
         add("حساب و مصرف", "Account & usage");
         add("وضعیت اشتراک، حجم و زمان باقی‌مونده", "Subscription, data and remaining time");
@@ -39,14 +43,14 @@ final class LimooUi {
         add("اتصال", "Connect"); add("حساب", "Account"); add("سرعت", "Speed");
         add("مصرف و اعتبار", "Data & validity"); add("تازه‌سازی", "Refresh");
         add("جابه‌جایی خودکار بین سرورها", "Automatic server fallback");
-        add("هر تلاش تا ۱۵ ثانیه؛ بعد سرور و پروتکل بعدی.", "Each server gets 15 seconds before trying the next one.");
+        add("اگر سرور پاسخ نداد، سرور بعدی را امتحان می‌کند.", "Tries the next server if one doesn't respond.");
         add("فعال‌کردن تلاش خودکار برای سرورهای بعدی", "Automatically try the next server");
         add("پنل کاربری باز نشد.", "Couldn't open the user portal.");
         add("در حال اندازه‌گیری…", "Measuring…");
         add("در حال سنجش تاخیر و سرعت دانلود", "Measuring latency and download speed");
         add("دوباره تست کن", "Test again");
         add("آزمون انجام نشد؛ اتصال اینترنت یا دسترسی به سرور تست رو بررسی کن.", "Test failed. Check your internet or access to the test server.");
-        add("آمادهٔ اتصال", "Ready to connect"); add("با یک لمس به بهترین سرور وصل شو.", "Connect to the best available server with one tap.");
+        add("آمادهٔ اتصال", "Ready to connect"); add("با یک لمس وصل شو.", "Connect with one tap.");
         add("سرور آمادهٔ انتخاب", "Choose a server"); add("مدت اتصال —", "Connected for —");
         add("اتصال خودکار", "Auto connect"); add("انتخاب دستی", "Choose manually");
         add("روش و سرورت رو از فهرست پایین انتخاب کن.", "Choose a protocol and server below.");
@@ -162,7 +166,7 @@ final class LimooUi {
         add("الان طرح فعالی برای خرید نیست.", "No plans are available right now.");
         add("روش و سرور رو از فهرست پایین انتخاب کن.", "Choose a protocol and server below.");
         add("تغییر روش اتصال", "Switch connection method"); add("دربارهٔ اتصال VPN", "About your VPN connection");
-        add("اندروید ترافیک شبکهٔ گوشی رو از تونل رمزگذاری‌شده به سرور انتخابی LimooVPN می‌فرسته. وضعیت اتصال و کنترل قطع و وصل در همین صفحه می‌مونه.", "Android routes your network traffic through an encrypted tunnel to your selected LimooVPN server. Manage your connection here.");
+        add("ترافیک شبکهٔ گوشی از تونل رمزگذاری‌شده به سرور LimooVPN می‌رود.", "Your phone's traffic goes through an encrypted tunnel to a LimooVPN server.");
         add("از حساب خارج بشیم و اتصال‌های فعال این برنامه رو قطع کنیم؟", "Sign out and disconnect active VPN sessions?");
         add("فعلاً نه", "Not now"); add("ادامهٔ کار", "Stay signed in"); add("اتصال شروع نشد.", "Connection not started.");
         add("برای اتصال با ", "To connect with "); add("، اتصال ", ", your current "); add(" قطع می‌شه.", " connection will be disconnected.");
@@ -175,14 +179,14 @@ final class LimooUi {
         add("نام کاربری", "Username"); add("رمز عبور حساب", "Account password");
         add("ورود به حساب", "Sign in"); add("در حال ورود…", "Signing in…");
         add("نام کاربری و رمز عبور رو وارد کن.", "Enter your username and password.");
-        add("حساب ورود قبلی به‌صورت امن روی گوشی نگه‌داری شده؛ اول بدون واردکردن رمز دوباره بررسیش کن.", "Your account is stored securely on this phone. Try restoring it without re-entering your password.");
+        add("حساب قبلی روی این گوشی ذخیره شده.", "A saved account is available on this phone.");
         add("بررسی دوبارهٔ حساب", "Try account again");
-        add("برای اینکه هر بار دوباره رمز ندی، اطلاعات ورود به‌صورت رمزگذاری‌شده در فضای امن اندروید نگه‌داری می‌شن و نشست حساب در پس‌زمینه بررسی می‌شه.", "Your sign-in is encrypted and stored in Android Keystore. Your account session is checked in the background.");
+        add("اطلاعات ورود فقط روی همین گوشی و به‌صورت رمزنگاری‌شده نگه‌داری می‌شه.", "Your sign-in details stay encrypted on this phone.");
         add("در حال بررسی حسابت…", "Checking your account…");
-        add("وضعیت اشتراک و دسترسی اتصال رو بی‌صدا بررسی می‌کنیم.", "Checking your subscription and connection access.");
+        add("چند لحظه صبر کن.", "One moment.");
         add("این حساب فعلاً غیرفعال است.", "This account is currently disabled.");
         add("اطلاعات ورود قبلی معتبر نیست؛ رمز حسابت رو به‌روز کن.", "Saved sign-in is no longer valid. Update your password.");
-        add("الان به سرور دسترسی نداریم؛ حساب امن روی گوشی باقی مونده. دوباره تلاش کن.", "The server is temporarily unavailable. Your saved account stays on this phone. Try again.");
+        add("الان به سرور دسترسی نداریم؛ دوباره تلاش کن.", "The server is temporarily unavailable. Try again.");
         add("ورود انجام نشد. دوباره تلاش کن.", "Sign-in failed. Please try again.");
         add("زبان", "Language");
         add("عکس رسید واریز لازم است.", "A payment receipt photo is required.");
@@ -209,6 +213,48 @@ final class LimooUi {
         add("متصل", "Connected");
         add("در حال اتصال", "Connecting");
         add("قطع شده", "Disconnected");
+        add("اتصال مجدد خودکار", "Automatic reconnect");
+        add("اگر اتصال بدون خواست تو قطع شود، دوباره وصل می‌شود؛ قطع دستی هرگز وصل نمی‌شود.",
+                "Reconnects after a drop you did not request; a manual disconnect never reconnects.");
+        add("فعال‌کردن اتصال مجدد خودکار پس از قطعی ناخواسته", "Reconnect automatically after an unexpected drop");
+        add("اتصال قطع شد؛ تلاش برای اتصال مجدد…", "Connection dropped; reconnecting…");
+        add("در حال اتصال مجدد…", "Reconnecting…");
+        add("دور زدن محدودیت برای سایت‌های ایرانی", "Bypass the tunnel for Iranian sites");
+        add("سایت‌ها و سرویس‌های ایرانی مستقیم و بدون تونل باز می‌شوند. تغییرش بعد از اتصال مجدد اعمال می‌شود.",
+                "Iranian sites and services open directly, outside the tunnel. Takes effect after reconnecting.");
+        add("فعال‌کردن دور زدن محدودیت برای سایت‌های ایرانی", "Bypass the tunnel for Iranian sites");
+        add("برای اتصال بزن", "Tap to connect");
+        add("برای قطع اتصال بزن", "Tap to disconnect");
+        add("در حال اتصال…", "Connecting…");
+        add("در حال اتصال… · برای لغو نگه دار", "Connecting… · hold to cancel");
+        add("برای دیدن سرورها بزن", "Tap to show servers");
+        add("برای تلاش دوباره بزن", "Tap to retry");
+        add("اتصال در حال انجام است…", "A connection attempt is already running…");
+        add("برای لغو، دکمه را نگه دار.", "Hold the button to cancel.");
+        add("اتصال لغو شد.", "Connection cancelled.");
+        add("در حال آماده‌سازی و انتخاب سرور.", "Preparing and choosing a server.");
+        add("اتصال در حال انجام؛ برای لغو دکمه را نگه دار", "Connecting; hold the button to cancel");
+        add("بررسی حساب", "Checking account");
+        add("در حال بررسی حساب…", "Checking your account…");
+        add("در حال بررسی حساب و اعتبار…", "Checking your account and plan…");
+        add("چند لحظه صبر کن؛ بعد خودکار وصل می‌شویم.", "One moment; we'll connect automatically.");
+        add("چند لحظه صبر کن.", "One moment.");
+        add("در حال آماده‌سازی…", "Getting ready…");
+        add("تلاش دوباره", "Retry");
+        add("انتخاب سرور", "Choose server");
+        add("انتخاب روش و سرور", "Choose protocol and server");
+        add("از فهرست پایین یکی را انتخاب کن.", "Pick one from the list below.");
+        add("روش و سرور رو از فهرست پایین انتخاب کن.", "Choose a protocol and server below.");
+        add("برای لغو، دکمه را نگه دار", "Hold the button to cancel");
+        add("فعلاً امکان بررسی حساب نیست.", "Can't verify the account right now.");
+        add("چند لحظه بعد دوباره بزن.", "Try again in a moment.");
+        add("سرور بعدی رو امتحان می‌کنیم", "Trying the next server");
+        add("در حال مذاکره با سرور", "Negotiating with server");
+        add("اطلاعات ورودت تأیید نشد؛ دوباره وارد شو.", "Your sign-in wasn't accepted. Sign in again.");
+        add("درخواست‌ها زیاد شده؛ چند لحظه بعد دوباره تلاش کن.", "Too many requests. Try again in a moment.");
+        add("سرور موقتاً در دسترس نیست؛ چند لحظه بعد دوباره تلاش کن.", "The server is temporarily unavailable. Try again in a moment.");
+        add("اتصال به سرور برقرار نشد؛ اینترنتت رو بررسی کن و دوباره تلاش کن.", "Couldn't reach the server. Check your internet and try again.");
+        add("اتصال رمزگذاری‌شده فعال است.", "Encrypted connection is active.");
     }
 
     private static void add(String fa, String en) { EN.put(fa, en); }
@@ -228,6 +274,12 @@ final class LimooUi {
         if (value.startsWith("تلاش ")) {
             return value.replaceFirst("^تلاش ", "Attempt ").replace(" از ", " of ")
                     .replace(" · مهلت هر تلاش ۱۵ ثانیه است.", " · 15-second timeout per attempt.");
+        }
+        if (value.startsWith("در حال مذاکره با سرور")) {
+            return value.replace("در حال مذاکره با سرور", "Negotiating with server").replace("ثانیه", "s");
+        }
+        if (value.startsWith("سرور بعدی رو امتحان می‌کنیم")) {
+            return value.replace("سرور بعدی رو امتحان می‌کنیم", "Trying the next server").replace("ثانیه", "s");
         }
         if (value.startsWith("مدت اتصال ")) return "Connected for " + value.substring("مدت اتصال ".length());
         if (value.startsWith("اعتبار تا ")) return "Valid until " + value.substring("اعتبار تا ".length());

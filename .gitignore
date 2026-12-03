@@ -11,4 +11,6 @@
 # Release signing material — never commit
 *.jks
 *.keystore
+*.idsig
 /signing.properties
+/keystore.properties

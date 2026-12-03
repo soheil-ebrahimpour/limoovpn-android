@@ -2,12 +2,19 @@ plugins {
     id 'com.android.application'
 }
 
-// Read release-signing secrets from local.properties (gitignored) so they never enter version control.
+// Read release-signing secrets from local.properties (gitignored) or environment variables.
 def signingProps = new Properties()
 def signingPropsFile = rootProject.file('local.properties')
 if (signingPropsFile.exists()) {
     signingProps.load(new FileInputStream(signingPropsFile))
 }
+def signingValue = { String key ->
+    def value = signingProps.getProperty(key)
+    return value != null && !value.trim().isEmpty() ? value.trim() : System.getenv(key)
+}
+def releaseStore = signingValue('KEYSTORE_FILE')
+def releaseReady = releaseStore != null && signingValue('KEYSTORE_PASSWORD') != null &&
+        signingValue('KEYSTORE_ALIAS') != null && signingValue('KEYSTORE_KEY_PASSWORD') != null
 
 android {
     namespace = 'app.openconnect'
@@ -17,8 +24,8 @@ android {
         applicationId = "com.limoovpn.connect"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1141
-        versionName = "1.19.0"
+        versionCode = 1142
+        versionName = "1.19.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures {
@@ -38,20 +45,25 @@ android {
     }
     signingConfigs {
         release {
-            def store = signingProps.getProperty('KEYSTORE_FILE')
-            if (store) {
-                storeFile rootProject.file(store)
-                storePassword signingProps.getProperty('KEYSTORE_PASSWORD')
-                keyAlias signingProps.getProperty('KEYSTORE_ALIAS')
-                keyPassword signingProps.getProperty('KEYSTORE_KEY_PASSWORD')
+            if (releaseReady) {
+                storeFile rootProject.file(releaseStore)
+                storePassword signingValue('KEYSTORE_PASSWORD')
+                keyAlias signingValue('KEYSTORE_ALIAS')
+                keyPassword signingValue('KEYSTORE_KEY_PASSWORD')
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+                enableV4Signing true
             }
         }
     }
     buildTypes {
         release {
+            // R8 is intentionally off: the OpenConnect/Stoken JNI and reflection paths
+            // are not covered by keep rules, and shrinking is not required for Play Protect.
             minifyEnabled = false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            if (signingProps.getProperty('KEYSTORE_FILE')) {
+            if (releaseReady) {
                 signingConfig = signingConfigs.release
             }
         }
@@ -65,6 +77,18 @@ android {
             // The bundled CSD/HIP helpers must be executable from nativeLibraryDir.
             useLegacyPackaging = true
         }
+    }
+}
+
+// Refuse to produce an unsigned release APK: Play Protect and upgrades require a stable signature.
+gradle.taskGraph.whenReady { graph ->
+    boolean packagingRelease = graph.allTasks.any { task ->
+        task.name == 'packageRelease' || task.name == 'packageReleaseBundle'
+    }
+    if (packagingRelease && !releaseReady) {
+        throw new GradleException(
+                'Release signing is not configured. Add KEYSTORE_FILE, KEYSTORE_PASSWORD, ' +
+                'KEYSTORE_ALIAS and KEYSTORE_KEY_PASSWORD to local.properties or the environment.')
     }
 }
 

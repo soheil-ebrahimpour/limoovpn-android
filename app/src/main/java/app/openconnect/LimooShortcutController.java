@@ -71,8 +71,7 @@ final class LimooShortcutController {
             } catch (Exception error) {
                 LimooConnectionShortcut.publish(tileService,
                         LimooConnectionShortcut.DISCONNECTED, "error");
-                open(tileService, false, error.getMessage() == null
-                        ? "اتصال از کاشی شروع نشد؛ وضعیت رو در برنامه بررسی کن." : error.getMessage());
+                open(tileService, false, LimooErrors.friendly(tileService, error));
             }
         });
     }

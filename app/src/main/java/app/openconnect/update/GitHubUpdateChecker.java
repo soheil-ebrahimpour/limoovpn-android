@@ -272,13 +272,9 @@ public final class GitHubUpdateChecker {
 	}
 
 	private static void showError(Activity activity, Exception error) {
-		String detail = error.getLocalizedMessage();
-		if (detail == null || detail.trim().isEmpty()) {
-			detail = error.getClass().getSimpleName();
-		}
 		new AlertDialog.Builder(activity)
 				.setTitle(R.string.update_check_failed_title)
-				.setMessage(activity.getString(R.string.update_check_failed_message, detail))
+				.setMessage(R.string.action_failed_message)
 				.setPositiveButton(android.R.string.ok, null)
 				.show();
 	}

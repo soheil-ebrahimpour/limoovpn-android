@@ -103,7 +103,7 @@ public class LimooLoginActivity extends Activity {
         content.addView(card, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = dp(26); }});
 
         if (restoreRetryAvailable) {
-            TextView savedHint = text("حساب ورود قبلی به‌صورت امن روی گوشی نگه‌داری شده؛ اول بدون واردکردن رمز دوباره بررسیش کن.",
+            TextView savedHint = text("حساب قبلی روی این گوشی ذخیره شده.",
                     12, 0xFF9DAFC8, false);
             savedHint.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams savedHintParams = matchWrap();
@@ -135,7 +135,7 @@ public class LimooLoginActivity extends Activity {
         loginButton.setOnClickListener(v -> login());
         passwordInput.setOnEditorActionListener((v, actionId, event) -> { login(); return true; });
 
-        TextView privacy = text("برای اینکه هر بار دوباره رمز ندی، اطلاعات ورود به‌صورت رمزگذاری‌شده در فضای امن اندروید نگه‌داری می‌شن و نشست حساب در پس‌زمینه بررسی می‌شه.", 11, 0xFF9DAFC8, false);
+        TextView privacy = text("اطلاعات ورود فقط روی همین گوشی و به‌صورت رمزنگاری‌شده نگه‌داری می‌شه.", 11, 0xFF9DAFC8, false);
         privacy.setGravity(Gravity.CENTER); privacy.setPadding(dp(14), dp(17), dp(14), 0); content.addView(privacy);
         for (int i = 0; i < content.getChildCount(); i++) {
             View child = content.getChildAt(i);
@@ -156,7 +156,7 @@ public class LimooLoginActivity extends Activity {
                 LimooSession.login(this, username, password);
                 runOnUiThread(this::openDashboard);
             } catch (Exception e) {
-                runOnUiThread(() -> { setBusy(false); showError(e.getMessage() == null ? "ورود انجام نشد. دوباره تلاش کن." : e.getMessage()); });
+                runOnUiThread(() -> { setBusy(false); showError(LimooErrors.friendly(this, e)); });
             }
         });
     }
@@ -180,8 +180,7 @@ public class LimooLoginActivity extends Activity {
         LinearLayout.LayoutParams titleParams = matchWrap();
         titleParams.topMargin = dp(22);
         page.addView(title, titleParams);
-        TextView detail = text("وضعیت اشتراک و دسترسی اتصال رو بی‌صدا بررسی می‌کنیم.",
-                13, 0xFF9DAFC8, false);
+        TextView detail = text("چند لحظه صبر کن.", 13, 0xFF9DAFC8, false);
         detail.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams detailParams = matchWrap();
         detailParams.topMargin = dp(8);
@@ -205,13 +204,14 @@ public class LimooLoginActivity extends Activity {
                     }
                 });
             } catch (Exception error) {
+                LimooErrors.log(error);
                 runOnUiThread(() -> {
                     restoreRetryAvailable = LimooSession.hasSavedCredentials(this);
                     setContentView(buildPage());
                     String message = error instanceof LimooSession.ApiException &&
                             ((LimooSession.ApiException) error).statusCode == 401
                             ? "اطلاعات ورود قبلی معتبر نیست؛ رمز حسابت رو به‌روز کن."
-                            : "الان به سرور دسترسی نداریم؛ حساب امن روی گوشی باقی مونده. دوباره تلاش کن.";
+                            : "الان به سرور دسترسی نداریم؛ دوباره تلاش کن.";
                     showError(message);
                 });
             }

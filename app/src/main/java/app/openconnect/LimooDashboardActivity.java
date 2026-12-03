@@ -16,15 +16,21 @@ import android.net.NetworkCapabilities;
 import android.net.VpnManager;
 import android.net.VpnProfileState;
 import android.net.VpnService;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.preference.PreferenceManager;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.Menu;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -59,8 +65,6 @@ import java.net.Socket;
 import java.net.URL;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
-import java.text.DateFormat;
-import java.util.Date;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -102,6 +106,7 @@ public class LimooDashboardActivity extends Activity {
     private final Map<String, ProbeResult> probeResults = new ConcurrentHashMap<>();
     private final List<ServerAttempt> attemptQueue = new ArrayList<>();
     private final Runnable attemptTimeout = this::onAttemptTimeout;
+    private final Runnable reconnectRunnable = this::attemptAutoReconnect;
     private final Runnable statePoll = new Runnable() {
         @Override public void run() {
             updateConnectionUi();
@@ -114,11 +119,17 @@ public class LimooDashboardActivity extends Activity {
     private JSONObject account;
     private Spinner ikeServers;
     private Spinner ocServers;
+    private String preferredProtocol = "ikev2";
+    private String preferredHost = "";
+    private boolean restoringSelection;
     private ScrollView dashboardScroll;
     private FrameLayout tabContent;
     private BottomNavigationView bottomNavigation;
     private LinearLayout protocolSection;
     private MaterialButton connectButton;
+    private TextView connectionActionLabel;
+    private ProgressBar connectionProgress;
+    private ObjectAnimator connectionPulse;
     private MaterialButton autoModeButton;
     private MaterialButton manualModeButton;
     private MaterialCardView failoverCard;
@@ -130,6 +141,7 @@ public class LimooDashboardActivity extends Activity {
     private MaterialButton ocButton;
     private MaterialButton refreshButton;
     private SwitchMaterial autoFailoverSwitch;
+    private SwitchMaterial autoReconnectSwitch;
     private ArrayAdapter<String> ikeServerAdapter;
     private ArrayAdapter<String> ocServerAdapter;
     private TextView ikeProbeText;
@@ -153,10 +165,21 @@ public class LimooDashboardActivity extends Activity {
     private String connectionError = "";
     private String pendingOcProfile;
     private boolean autoFailover = true;
+    private boolean autoReconnect = true;
+    private boolean desiredConnection;
+    private boolean hadConnection;
+    private int reconnectAttempts;
+    private boolean reconnectScheduled;
+    private long reconnectAtElapsed;
+    private String lastConnectedProtocol = "";
+    private String lastConnectedHost = "";
     private boolean manualMode;
     private boolean accountCheckInFlight;
     private boolean accountStatusVerified = true;
     private long lastAccountCheckElapsed;
+    private long connectUiStartedAt;
+    private boolean connectAfterAccountCheck;
+    private long manualHintUntil;
     private boolean attemptSequenceActive;
     private boolean waitingForInlineAuth;
     private int attemptIndex = -1;
@@ -211,6 +234,13 @@ public class LimooDashboardActivity extends Activity {
         vpnManager = getSystemService(VpnManager.class);
         DiagnosticReporter.breadcrumb("dashboard_vpn_manager_ready");
         autoFailover = getPreferences(MODE_PRIVATE).getBoolean("auto_failover", true);
+        autoReconnect = getPreferences(MODE_PRIVATE).getBoolean("auto_reconnect", true);
+        desiredConnection = getPreferences(MODE_PRIVATE).getBoolean("desired_connection", false);
+        lastConnectedProtocol = getPreferences(MODE_PRIVATE).getString("last_connected_protocol", "");
+        lastConnectedHost = getPreferences(MODE_PRIVATE).getString("last_connected_host", "");
+        preferredProtocol = getPreferences(MODE_PRIVATE).getString("preferred_protocol",
+                lastConnectedProtocol.isEmpty() ? "ikev2" : lastConnectedProtocol);
+        preferredHost = getPreferences(MODE_PRIVATE).getString("preferred_host", lastConnectedHost);
         manualMode = getPreferences(MODE_PRIVATE).getBoolean("manual_connection_mode", false);
         account = LimooSession.profile();
         lastAccountCheckElapsed = SystemClock.elapsedRealtime();
@@ -289,7 +319,7 @@ public class LimooDashboardActivity extends Activity {
         LinearLayout connectPage = vertical(0);
         connectPage.setPadding(dp(16), dp(16), dp(16), dp(24));
         connectPage.addView(text("اتصال امن و ساده", 23, Color.WHITE, true));
-        TextView connectHint = text("با یک لمس وصل شو؛ انتخاب سرور رو هم می‌تونی خودکار بسپری به اپ.",
+        TextView connectHint = text("برای اتصال، دکمه را بزن.",
                 13, MUTED, false);
         LinearLayout.LayoutParams connectHintParams = new LinearLayout.LayoutParams(-1, -2);
         connectHintParams.topMargin = dp(4);
@@ -309,6 +339,10 @@ public class LimooDashboardActivity extends Activity {
         LinearLayout.LayoutParams failoverParams = new LinearLayout.LayoutParams(-1, -2);
         failoverParams.topMargin = dp(12);
         connectPage.addView(failoverCard, failoverParams);
+        MaterialCardView reconnectCard = buildReconnectCard();
+        LinearLayout.LayoutParams reconnectParams = new LinearLayout.LayoutParams(-1, -2);
+        reconnectParams.topMargin = dp(12);
+        connectPage.addView(reconnectCard, reconnectParams);
         JSONArray protocols = data.optJSONArray("protocols");
         protocolSection = new LinearLayout(this);
         protocolSection.setOrientation(LinearLayout.VERTICAL);
@@ -317,20 +351,20 @@ public class LimooDashboardActivity extends Activity {
         connectPage.addView(protocolSection, protocolSectionParams);
         boolean hasIke = hasProtocol(protocols, "ikev2") && LimooSession.servers("ikev2").length() > 0;
         boolean hasOc = hasProtocol(protocols, "ocserv") && LimooSession.servers("ocserv").length() > 0;
-        if (hasIke) addProtocolCard(protocolSection, "IKEv2", "اتصال داخلی اندروید؛ برنامهٔ دیگری لازم نیست.", true);
-        if (hasOc) addProtocolCard(protocolSection, "OpenConnect", "تونل OpenConnect با ورود امن حساب خودت.", false);
+        if (hasIke) addProtocolCard(protocolSection, "IKEv2", "", true);
+        if (hasOc) addProtocolCard(protocolSection, "OpenConnect", "", false);
         if (!hasIke && !hasOc) {
             MaterialCardView none = card();
             LinearLayout content = vertical(dp(16));
             none.addView(content);
-            content.addView(text("اطلاعات اتصال از پنل کامل دریافت نشد.", 14, Color.WHITE, true));
-            content.addView(text("به‌روزرسانی رو بزن. اگر همچنان این پیام رو دیدی، دسترسی پروتکل و دامنهٔ سرور باید در پنل بررسی بشه.",
+            content.addView(text(LimooUi.text(this, "سروری برای اتصال پیدا نشد."), 14, Color.WHITE, true));
+            content.addView(text("به‌روزرسانی کن.",
                     12, MUTED, false));
             LinearLayout.LayoutParams emptyParams = new LinearLayout.LayoutParams(-1, -2);
             emptyParams.topMargin = dp(14);
             protocolSection.addView(none, emptyParams);
         }
-        TextView systemNote = text("فقط بار اول، اندروید اجازهٔ VPN رو می‌پرسه؛ بعدش به همین صفحه برمی‌گردی.",
+        TextView systemNote = text(LimooUi.text(this, "اندروید فقط یک‌بار اجازهٔ VPN می‌پرسد."),
                 11, MUTED, false);
         systemNote.setGravity(Gravity.CENTER);
         systemNote.setPadding(dp(8), dp(16), dp(8), 0);
@@ -388,6 +422,32 @@ public class LimooDashboardActivity extends Activity {
         LinearLayout.LayoutParams updateCardParams = new LinearLayout.LayoutParams(-1, -2);
         updateCardParams.topMargin = dp(16);
         settingsPage.addView(updateCard, updateCardParams);
+
+        MaterialCardView bypassCard = card();
+        LinearLayout bypassBody = vertical(dp(16));
+        bypassCard.addView(bypassBody);
+        LinearLayout bypassRow = new LinearLayout(this);
+        bypassRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout bypassLabels = vertical(0);
+        bypassLabels.addView(text("دور زدن محدودیت برای سایت‌های ایرانی", 15, Color.WHITE, true));
+        TextView bypassHint = text("سایت‌ها و سرویس‌های ایرانی مستقیم و بدون تونل باز می‌شوند. تغییرش بعد از اتصال مجدد اعمال می‌شود.",
+                12, MUTED, false);
+        LinearLayout.LayoutParams bypassHintParams = new LinearLayout.LayoutParams(-1, -2);
+        bypassHintParams.topMargin = dp(4);
+        bypassLabels.addView(bypassHint, bypassHintParams);
+        bypassRow.addView(bypassLabels, new LinearLayout.LayoutParams(0, -2, 1));
+        SwitchMaterial bypassSwitch = new SwitchMaterial(this);
+        bypassSwitch.setChecked(PreferenceManager.getDefaultSharedPreferences(this).getBoolean("bypass_iran", true));
+        bypassSwitch.setContentDescription(LimooUi.text(this, "فعال‌کردن دور زدن محدودیت برای سایت‌های ایرانی"));
+        bypassSwitch.setOnCheckedChangeListener((button, checked) ->
+                PreferenceManager.getDefaultSharedPreferences(this).edit().putBoolean("bypass_iran", checked).apply());
+        LinearLayout.LayoutParams bypassSwitchParams = new LinearLayout.LayoutParams(-2, -2);
+        bypassSwitchParams.setMarginStart(dp(8));
+        bypassRow.addView(bypassSwitch, bypassSwitchParams);
+        bypassBody.addView(bypassRow);
+        LinearLayout.LayoutParams bypassCardParams = new LinearLayout.LayoutParams(-1, -2);
+        bypassCardParams.topMargin = dp(12);
+        settingsPage.addView(bypassCard, bypassCardParams);
         MaterialButton tileButton = secondaryButton("افزودن کاشی اتصال به تنظیمات سریع");
         LinearLayout.LayoutParams tileButtonParams = new LinearLayout.LayoutParams(-1, -2);
         tileButtonParams.topMargin = dp(12);
@@ -603,7 +663,7 @@ public class LimooDashboardActivity extends Activity {
                     if (purchaseSheet == null || isFinishing()) return;
                     paymentInfo = new JSONObject();
                     renderPurchaseSheet();
-                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, LimooErrors.friendly(this, error), Toast.LENGTH_LONG).show();
                 });
             }
         });
@@ -747,7 +807,7 @@ public class LimooDashboardActivity extends Activity {
             } catch (Exception error) {
                 runOnUiThread(() -> {
                     if (purchaseSheet != null && selectedPurchasePlan == planId && purchaseMethod.equals(method)) {
-                        Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, LimooErrors.friendly(this, error), Toast.LENGTH_LONG).show();
                     }
                 });
             }
@@ -865,7 +925,7 @@ public class LimooDashboardActivity extends Activity {
                     if (purchaseSheet != null) renderPurchaseSheet();
                     new AlertDialog.Builder(this)
                             .setTitle(LimooUi.text(this, "درخواست ارسال نشد"))
-                            .setMessage(error.getMessage() == null ? LimooUi.text(this, "دوباره تلاش کن.") : error.getMessage())
+                            .setMessage(LimooErrors.friendly(this, error))
                             .setPositiveButton(android.R.string.ok, null)
                             .show();
                 });
@@ -1003,7 +1063,7 @@ public class LimooDashboardActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout labels = vertical(0);
         labels.addView(text("جابه‌جایی خودکار بین سرورها", 14, Color.WHITE, true));
-        TextView hint = text("هر تلاش تا ۱۵ ثانیه؛ بعد سرور و پروتکل بعدی.", 12, MUTED, false);
+        TextView hint = text(LimooUi.text(this, "اگر سروری پاسخ نداد، بعدی را امتحان می‌کند."), 12, MUTED, false);
         LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-1, -2);
         hintParams.topMargin = dp(4);
         labels.addView(hint, hintParams);
@@ -1017,6 +1077,35 @@ public class LimooDashboardActivity extends Activity {
         });
         row.addView(autoFailoverSwitch);
         body.addView(row);
+        return result;
+    }
+
+    private MaterialCardView buildReconnectCard() {
+        MaterialCardView result = card();
+        LinearLayout body = vertical(dp(14));
+        result.addView(body);
+        LinearLayout reconnectRow = new LinearLayout(this);
+        reconnectRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout reconnectLabels = vertical(0);
+        reconnectLabels.addView(text("اتصال مجدد خودکار", 14, Color.WHITE, true));
+        TextView reconnectHint = text(LimooUi.text(this, "پس از قطعی ناخواسته دوباره وصل می‌شود."), 12, MUTED, false);
+        LinearLayout.LayoutParams reconnectHintParams = new LinearLayout.LayoutParams(-1, -2);
+        reconnectHintParams.topMargin = dp(4);
+        reconnectLabels.addView(reconnectHint, reconnectHintParams);
+        reconnectRow.addView(reconnectLabels, new LinearLayout.LayoutParams(0, -2, 1));
+        autoReconnectSwitch = new SwitchMaterial(this);
+        autoReconnectSwitch.setChecked(autoReconnect);
+        autoReconnectSwitch.setContentDescription(LimooUi.text(this, "فعال‌کردن اتصال مجدد خودکار پس از قطعی ناخواسته"));
+        autoReconnectSwitch.setOnCheckedChangeListener((button, checked) -> {
+            autoReconnect = checked;
+            getPreferences(MODE_PRIVATE).edit().putBoolean("auto_reconnect", checked).apply();
+            if (!checked) cancelAutoReconnect();
+            else if (desiredConnection && !isIkeActive() && !isOpenConnectActive() && !attemptSequenceActive && !busy) {
+                scheduleAutoReconnect(1500);
+            }
+        });
+        reconnectRow.addView(autoReconnectSwitch);
+        body.addView(reconnectRow);
         return result;
     }
 
@@ -1148,11 +1237,14 @@ public class LimooDashboardActivity extends Activity {
         powerWrap.addView(connectionRing, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
 
         connectButton = new MaterialButton(this);
-        connectButton.setText("");
+        connectButton.setText("اتصال");
+        connectButton.setTextSize(11);
+        connectButton.setAllCaps(false);
+        connectButton.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         connectButton.setCornerRadius(dp(64));
         connectButton.setInsetTop(0);
         connectButton.setInsetBottom(0);
-        connectButton.setPadding(0, 0, 0, 0);
+        connectButton.setPadding(0, 0, 0, dp(16));
         connectButton.setElevation(0);
         connectButton.setStateListAnimator(null);
         connectButton.setMinWidth(dp(128));
@@ -1160,9 +1252,42 @@ public class LimooDashboardActivity extends Activity {
         connectButton.setMinimumHeight(dp(128));
         connectButton.setContentDescription(LimooUi.text(this, "اتصال خودکار"));
         connectButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(BLUE));
-        connectButton.setOnClickListener(v -> onPrimaryConnectClick());
+        connectButton.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            onPrimaryConnectClick();
+        });
+        connectButton.setOnLongClickListener(v -> {
+            if (!isConnecting()) return false;
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            cancelActiveConnection();
+            return true;
+        });
+        connectButton.setOnTouchListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                v.animate().scaleX(0.93f).scaleY(0.93f).setDuration(90).start();
+                if (connectionRing != null) {
+                    connectionRing.animate().scaleX(1.08f).scaleY(1.08f).setDuration(90).start();
+                }
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                v.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+                if (connectionRing != null) {
+                    connectionRing.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+                }
+            }
+            return false;
+        });
         powerWrap.addView(connectButton,
                 new FrameLayout.LayoutParams(dp(128), dp(128), Gravity.CENTER));
+        connectionProgress = new ProgressBar(this);
+        connectionProgress.setIndeterminate(true);
+        connectionProgress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        connectionProgress.setVisibility(View.GONE);
+        connectionProgress.setClickable(false);
+        connectionProgress.setFocusable(false);
+        powerWrap.addView(connectionProgress,
+                new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
+        connectionProgress.bringToFront();
         connectionPowerIcon = new ImageView(this);
         connectionPowerIcon.setImageResource(R.drawable.ic_power_settings_new_24);
         connectionPowerIcon.setColorFilter(Color.WHITE);
@@ -1176,6 +1301,12 @@ public class LimooDashboardActivity extends Activity {
         powerWrap.addView(connectionPowerIcon,
                 new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER));
         connectionPowerIcon.bringToFront();
+
+        connectionActionLabel = text("برای اتصال بزن", 13, MUTED, true);
+        connectionActionLabel.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams actionLabelParams = new LinearLayout.LayoutParams(-1, -2);
+        actionLabelParams.topMargin = dp(2);
+        body.addView(connectionActionLabel, actionLabelParams);
 
         connectionCountry = text("سرور آمادهٔ انتخاب", 13, MUTED, true);
         connectionCountry.setGravity(Gravity.CENTER);
@@ -1239,31 +1370,103 @@ public class LimooDashboardActivity extends Activity {
         }
         if (connectButton != null && !isIkeActive() && !isOpenConnectActive()) {
             connectButton.setContentDescription(LimooUi.text(this, manualMode ? "نمایش روش‌ها و سرورها" : "اتصال خودکار"));
+            if (!isConnecting() && !accountCheckInFlight) {
+                connectButton.setText(LimooUi.text(this, manualMode ? "انتخاب سرور" : "اتصال"));
+            }
         }
     }
 
     private void onPrimaryConnectClick() {
-        if (attemptSequenceActive) {
-            String protocol = activeAttempt == null ? "ikev2" : activeAttempt.protocol;
-            finishAttemptSequence();
-            stopActiveAttempt(protocol);
-            setConnectionMessage("درخواست اتصال لغو شد.", "", MUTED);
-            updateConnectionUi();
+        if (isIkeConnected()) { setDesiredConnection(false); disconnectIke(); return; }
+        if (isOpenConnectConnected()) { setDesiredConnection(false); disconnectOpenConnect(); return; }
+        if (isConnecting() || accountCheckInFlight) {
+            rejectConnectTap();
+            setConnectionMessage("اتصال در حال انجام است…", "برای لغو، دکمه را نگه دار.", BLUE);
             return;
         }
-        if (isIkeActive()) { disconnectIke(); return; }
-        if (isOpenConnectActive()) { disconnectOpenConnect(); return; }
+        if (busy) {
+            rejectConnectTap();
+            setConnectionMessage("در حال آماده‌سازی…", "چند لحظه صبر کن.", BLUE);
+            return;
+        }
         if (manualMode) {
-            if (protocolSection != null) dashboardScroll.smoothScrollTo(0, protocolSection.getTop());
+            manualHintUntil = SystemClock.elapsedRealtime() + 2600L;
+            setConnectionMessage("انتخاب روش و سرور", "از فهرست پایین یکی را انتخاب کن.", BLUE);
+            if (protocolSection != null) {
+                dashboardScroll.smoothScrollTo(0, protocolSection.getTop());
+                protocolSection.setAlpha(0.5f);
+                protocolSection.animate().alpha(1f).setDuration(320).start();
+            }
             return;
         }
-        if (!accountStatusVerified) { checkAccountQuietly(); return; }
+        if (!accountStatusVerified) {
+            setConnectionMessage("در حال بررسی حساب…", "چند لحظه صبر کن؛ بعد خودکار وصل می‌شویم.", BLUE);
+            connectAfterAccountCheck = true;
+            if (!checkAccountQuietly()) {
+                connectAfterAccountCheck = false;
+                rejectConnectTap();
+                setConnectionMessage("فعلاً امکان بررسی حساب نیست.", "چند لحظه بعد دوباره بزن.", 0xFFB94358);
+            }
+            return;
+        }
         String blocked = LimooSession.connectionBlockReason(account);
         if (!blocked.isEmpty()) { showConnectionError(blocked); return; }
+        showConnectingFeedback();
         beginAutomaticConnectionSequence();
     }
 
+    private void rejectConnectTap() {
+        if (connectButton == null) return;
+        connectButton.performHapticFeedback(HapticFeedbackConstants.REJECT);
+        ObjectAnimator shake = ObjectAnimator.ofFloat(connectButton, View.TRANSLATION_X,
+                0f, -dp(7), dp(7), -dp(4), dp(4), 0f);
+        shake.setDuration(260);
+        shake.start();
+        if (connectionRing != null) {
+            connectionRing.animate().scaleX(1.07f).scaleY(1.07f).setDuration(110)
+                    .withEndAction(() -> {
+                        if (connectionRing != null) {
+                            connectionRing.animate().scaleX(1f).scaleY(1f).setDuration(130).start();
+                        }
+                    }).start();
+        }
+    }
+
+    private String connectElapsedText() {
+        if (connectUiStartedAt == 0) return "";
+        long seconds = Math.max(0, (SystemClock.elapsedRealtime() - connectUiStartedAt) / 1000L);
+        return (LimooUi.isEnglish(this) ? String.valueOf(seconds) : persianDigits(seconds)) + " ثانیه";
+    }
+
+    private void showConnectingFeedback() {
+        connectUiStartedAt = SystemClock.elapsedRealtime();
+        setConnectionMessage("در حال اتصال…", "در حال آماده‌سازی و انتخاب سرور.", BLUE);
+        if (connectionActionLabel != null) setUiText(connectionActionLabel, "برای لغو، دکمه را نگه دار");
+        if (connectButton != null) {
+            setUiText(connectButton, "در حال اتصال");
+            connectButton.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+        }
+        if (connectionProgress != null) connectionProgress.setVisibility(View.VISIBLE);
+        if (connectionPowerIcon != null) connectionPowerIcon.setVisibility(View.INVISIBLE);
+    }
+
+    private void cancelActiveConnection() {
+        setDesiredConnection(false);
+        cancelAutoReconnect();
+        finishAttemptSequence();
+        cancelAttemptTimeout();
+        connectAfterAccountCheck = false;
+        connectUiStartedAt = 0;
+        if (ikeStartRequested || isIkeActive()) disconnectIke();
+        if (isOpenConnectActive()) disconnectOpenConnect();
+        setConnectionMessage("اتصال لغو شد.", "", MUTED);
+        updateConnectionUi();
+    }
+
     private void beginAutomaticConnectionSequence() {
+        setDesiredConnection(true);
+        reconnectAttempts = 0;
+        cancelAutoReconnect();
         attemptQueue.clear();
         for (String protocol : new String[]{"ikev2", "ocserv"}) {
             JSONArray servers = LimooSession.servers(protocol);
@@ -1289,6 +1492,9 @@ public class LimooDashboardActivity extends Activity {
     }
 
     private void beginManualConnectionSequence(String protocol, JSONObject selectedServer) {
+        setDesiredConnection(true);
+        reconnectAttempts = 0;
+        cancelAutoReconnect();
         attemptQueue.clear();
         addAttempt(protocol, selectedServer);
         startPreparedSequence();
@@ -1330,8 +1536,8 @@ public class LimooDashboardActivity extends Activity {
             long expires = data.optLong("expiresAt", 0);
             expiryText.setVisibility(expires > 0 ? View.VISIBLE : View.GONE);
             if (expires > 0) {
-                String date = DateFormat.getDateInstance(DateFormat.MEDIUM,
-                        englishUi ? Locale.US : new Locale("fa", "IR")).format(new Date(expires * 1000));
+                String date = englishUi ? LimooDate.gregorian(expires * 1000)
+                        : LimooDate.jalali(expires * 1000);
                 long remaining = expires * 1000L - System.currentTimeMillis();
                 String countdown;
                 int countdownColor;
@@ -1353,8 +1559,8 @@ public class LimooDashboardActivity extends Activity {
         }
     }
 
-    private void checkAccountQuietly() {
-        if (accountCheckInFlight || busy || !LimooSession.isAuthenticated()) return;
+    private boolean checkAccountQuietly() {
+        if (accountCheckInFlight || busy || !LimooSession.isAuthenticated()) return false;
         accountCheckInFlight = true;
         accountStatusVerified = false;
         if (accountStateText != null) setUiText(accountStateText, "در حال بررسی وضعیت اشتراک…");
@@ -1363,15 +1569,28 @@ public class LimooDashboardActivity extends Activity {
             try {
                 JSONObject fresh = LimooSession.refresh(this);
                 runOnUiThread(() -> {
+                    accountCheckInFlight = false;
                     account = fresh;
                     accountStatusVerified = true;
                     lastAccountCheckElapsed = SystemClock.elapsedRealtime();
                     updateAccountSummary(fresh);
                     updateConnectionUi();
+                    if (connectAfterAccountCheck) {
+                        connectAfterAccountCheck = false;
+                        String blocked = LimooSession.connectionBlockReason(account);
+                        if (!blocked.isEmpty()) {
+                            showConnectionError(blocked);
+                        } else if (!isConnecting() && !isIkeActive() && !isOpenConnectActive()) {
+                            showConnectingFeedback();
+                            beginAutomaticConnectionSequence();
+                        }
+                    }
                 });
             } catch (Exception error) {
                 DiagnosticReporter.reportHandled(this, error, "silent_account_check");
                 runOnUiThread(() -> {
+                    connectAfterAccountCheck = false;
+                    accountCheckInFlight = false;
                     accountStatusVerified = false;
                     if (!LimooSession.isAuthenticated()) goLogin();
                     else {
@@ -1383,6 +1602,7 @@ public class LimooDashboardActivity extends Activity {
                 accountCheckInFlight = false;
             }
         });
+        return true;
     }
 
     private void addProtocolCard(LinearLayout page, String title, String subtitle, boolean ike) {
@@ -1413,9 +1633,11 @@ public class LimooDashboardActivity extends Activity {
         if (ike) ikeStateText = state; else ocStateText = state;
 
         TextView description = text(subtitle, 12, MUTED, false);
-        LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(-1, -2);
-        descriptionParams.topMargin = dp(4);
-        body.addView(description, descriptionParams);
+        if (!subtitle.isEmpty()) {
+            LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(-1, -2);
+            descriptionParams.topMargin = dp(4);
+            body.addView(description, descriptionParams);
+        }
 
         JSONArray servers = LimooSession.servers(ike ? "ikev2" : "ocserv");
         String[] labels = new String[servers.length()];
@@ -1428,7 +1650,7 @@ public class LimooDashboardActivity extends Activity {
             String ping = probe == null ? "در حال سنجش…" :
                     probe.reachable ? probe.milliseconds + " ms" : "پاسخ نداد";
             String location = country.isEmpty() ? serverName : countryFlag(countryCode) + " " + country;
-            labels[i] = location + "  ·  " + ping + "  ·  " + server.optString("host");
+            labels[i] = location + "  ·  " + serverName + "  ·  " + ping;
         }
         Spinner spinner = new Spinner(this);
         ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
@@ -1479,6 +1701,7 @@ public class LimooDashboardActivity extends Activity {
             ikeButton = button;
             button.setOnClickListener(v -> requestConnect("ikev2",
                     selected(LimooSession.servers("ikev2"), ikeServers)));
+            restoreSpinnerSelection(spinner, "ikev2", servers);
         } else {
             ocServers = spinner;
             ocServerAdapter = adapter;
@@ -1486,6 +1709,7 @@ public class LimooDashboardActivity extends Activity {
             ocButton = button;
             button.setOnClickListener(v -> requestConnect("ocserv",
                     selected(LimooSession.servers("ocserv"), ocServers)));
+            restoreSpinnerSelection(spinner, "ocserv", servers);
         }
         LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
         cardParams.topMargin = dp(12);
@@ -1495,6 +1719,7 @@ public class LimooDashboardActivity extends Activity {
     private void requestConnect(String protocol, JSONObject server) {
         if (server == null) { showConnectionError("نشانی سرور در دسترس نیست."); return; }
         if (attemptSequenceActive && activeAttempt != null && activeAttempt.protocol.equals(protocol)) {
+            setDesiredConnection(false);
             finishAttemptSequence();
             stopActiveAttempt(protocol);
             setConnectionMessage("درخواست اتصال لغو شد.", "", MUTED);
@@ -1515,8 +1740,8 @@ public class LimooDashboardActivity extends Activity {
             });
             return;
         }
-        if ("ikev2".equals(protocol) && isIkeConnected()) { disconnectIke(); return; }
-        if ("ocserv".equals(protocol) && isOpenConnectConnected()) { disconnectOpenConnect(); return; }
+        if ("ikev2".equals(protocol) && isIkeConnected()) { setDesiredConnection(false); disconnectIke(); return; }
+        if ("ocserv".equals(protocol) && isOpenConnectConnected()) { setDesiredConnection(false); disconnectOpenConnect(); return; }
         if (!accountStatusVerified) { checkAccountQuietly(); return; }
         String blocked = LimooSession.connectionBlockReason(account);
         if (!blocked.isEmpty()) { showConnectionError(blocked); return; }
@@ -1557,14 +1782,14 @@ public class LimooDashboardActivity extends Activity {
             attemptSequenceActive = false;
             activeAttempt = null;
             showConnectionError("سرور انتخابی پاسخ نداد. وضعیت اینترنت یا سرور رو بررسی کن.");
+            if (desiredConnection && autoReconnect) scheduleAutoReconnect(nextReconnectDelay());
             return;
         }
         activeAttempt = attemptQueue.get(attemptIndex);
         selectServer(activeAttempt);
         String protocolName = "ikev2".equals(activeAttempt.protocol) ? "IKEv2" : "OpenConnect";
-        String host = activeAttempt.server.optString("host");
         setConnectionMessage("تلاش " + (attemptIndex + 1) + " از " + attemptQueue.size() + " · " + protocolName,
-                host + " · مهلت هر تلاش ۱۵ ثانیه است.", BLUE);
+                "مهلت هر تلاش ۱۵ ثانیه است.", BLUE);
         Runnable start = () -> {
             if (!attemptSequenceActive || activeAttempt == null) return;
             attemptStartedAt = SystemClock.elapsedRealtime();
@@ -1592,8 +1817,7 @@ public class LimooDashboardActivity extends Activity {
     private void onAttemptTimeout() {
         if (!attemptSequenceActive || waitingForInlineAuth || activeAttempt == null) return;
         String protocol = activeAttempt.protocol;
-        setConnectionMessage("این سرور در ۱۵ ثانیه پاسخ نداد؛ سرور بعدی رو امتحان می‌کنیم.",
-                activeAttempt.server.optString("host"), BLUE);
+        setConnectionMessage("این سرور پاسخ نداد؛ سرور بعدی رو امتحان می‌کنیم.", "", BLUE);
         stopActiveAttempt(protocol);
         stateHandler.postDelayed(this::startNextAttempt, 350);
     }
@@ -1626,7 +1850,7 @@ public class LimooDashboardActivity extends Activity {
         if (getPreferences(MODE_PRIVATE).getBoolean(key, false)) { connect.run(); return; }
         new AlertDialog.Builder(this)
                 .setTitle(LimooUi.text(this, "دربارهٔ اتصال VPN"))
-                .setMessage(LimooUi.text(this, "اندروید ترافیک شبکهٔ گوشی رو از تونل رمزگذاری‌شده به سرور انتخابی LimooVPN می‌فرسته. وضعیت اتصال و کنترل قطع و وصل در همین صفحه می‌مونه."))
+                .setMessage(LimooUi.text(this, "ترافیک شبکهٔ گوشی از تونل رمزگذاری‌شده به سرور LimooVPN می‌رود."))
                 .setNegativeButton(LimooUi.text(this, "فعلاً نه"), (dialog, which) -> {
                     if (attemptSequenceActive) {
                         finishAttemptSequence();
@@ -1649,7 +1873,7 @@ public class LimooDashboardActivity extends Activity {
         connectionError = "";
         ikeStartRequested = true;
         ikeStartElapsed = SystemClock.elapsedRealtime();
-        setConnectionMessage("در حال آماده‌سازی اتصال IKEv2…", server.optString("host"), BLUE);
+        setConnectionMessage("در حال آماده‌سازی اتصال IKEv2…", "", BLUE);
         updateConnectionUi();
         executor.execute(() -> {
             try {
@@ -1712,7 +1936,7 @@ public class LimooDashboardActivity extends Activity {
             ikeStartRequested = true;
             ikeStartElapsed = SystemClock.elapsedRealtime();
             connectionError = "";
-            setConnectionMessage("درخواست اتصال ارسال شد؛ منتظر پاسخ سروریم.", selectedHost(ikeServers), BLUE);
+            setConnectionMessage("درخواست اتصال ارسال شد؛ منتظر پاسخ سروریم.", "", BLUE);
             scheduleAttemptTimeout();
         } catch (Exception e) {
             ikeStartRequested = false;
@@ -1744,7 +1968,7 @@ public class LimooDashboardActivity extends Activity {
                     .apply();
             AuthFormHandler.setOneShotCredentials(accountUsername, LimooSession.password());
             pendingOcProfile = profile.getUUIDString();
-            setConnectionMessage("در حال شروع OpenConnect…", host, BLUE);
+            setConnectionMessage("در حال شروع OpenConnect…", "", BLUE);
             Intent prepare = VpnService.prepare(this);
             if (prepare != null) startActivityForResult(prepare, OC_CONSENT);
             else startOpenConnectService();
@@ -1781,6 +2005,7 @@ public class LimooDashboardActivity extends Activity {
             stateHandler.postDelayed(this::startNextAttempt, 350);
         } else {
             showConnectionError(reason);
+            if (desiredConnection && autoReconnect) scheduleAutoReconnect(nextReconnectDelay());
         }
     }
 
@@ -1789,7 +2014,7 @@ public class LimooDashboardActivity extends Activity {
             vpnManager.stopProvisionedVpnProfile();
             ikeStartRequested = false;
             connectionError = "";
-            setConnectionMessage("اتصال IKEv2 در حال قطع شدنه.", selectedHost(ikeServers), MUTED);
+            setConnectionMessage("اتصال IKEv2 در حال قطع شدنه.", "", MUTED);
         } catch (Exception e) {
             showConnectionError(message(e));
         }
@@ -1847,6 +2072,7 @@ public class LimooDashboardActivity extends Activity {
                 .setMessage(LimooUi.text(this, "از حساب خارج بشیم و اتصال‌های فعال این برنامه رو قطع کنیم؟"))
                 .setNegativeButton(LimooUi.text(this, "ادامهٔ کار"), null)
                 .setPositiveButton(LimooUi.text(this, "خروج"), (dialog, which) -> {
+                    setDesiredConnection(false);
                     disconnectIke();
                     disconnectOpenConnect();
                     try { vpnManager.deleteProvisionedVpnProfile(); } catch (Exception ignored) { }
@@ -1893,6 +2119,14 @@ public class LimooDashboardActivity extends Activity {
         int state = ikeState();
         return state == VpnProfileState.STATE_CONNECTED || state == VpnProfileState.STATE_CONNECTING;
     }
+    private boolean isConnecting() {
+        if (attemptSequenceActive || ikeStartRequested) return true;
+        if (ikeState() == VpnProfileState.STATE_CONNECTING) return true;
+        return ocState == OpenConnectManagementThread.STATE_CONNECTING ||
+                ocState == OpenConnectManagementThread.STATE_AUTHENTICATING ||
+                ocState == OpenConnectManagementThread.STATE_AUTHENTICATED ||
+                ocState == OpenConnectManagementThread.STATE_USER_PROMPT;
+    }
     private boolean isOpenConnectConnected() {
         return ocState == OpenConnectManagementThread.STATE_CONNECTED;
     }
@@ -1913,6 +2147,11 @@ public class LimooDashboardActivity extends Activity {
         boolean ocConnected = isOpenConnectConnected();
         boolean connected = ikeConnected || ocConnected;
         updateConnectedMetadata(connected, ikeConnected ? "ikev2" : "ocserv");
+        trackConnectionTransition(connected, ikeConnected ? "ikev2" : "ocserv");
+        if (!connected && desiredConnection && autoReconnect && !attemptSequenceActive && !busy
+                && !reconnectScheduled && !isFinishing()) {
+            scheduleAutoReconnect(1500);
+        }
 
         if (attemptSequenceActive && activeAttempt != null) {
             if (ikeConnected || ocConnected) {
@@ -1939,23 +2178,34 @@ public class LimooDashboardActivity extends Activity {
             }
         }
 
+        boolean connectingNow = isConnecting();
+        if (connected || (!connectingNow && !accountCheckInFlight)) connectUiStartedAt = 0;
+        else if (connectUiStartedAt == 0) connectUiStartedAt = SystemClock.elapsedRealtime();
+
         if (ikeConnected) {
-            setConnectionUi("متصل با IKEv2", "سرور " + selectedHost(ikeServers), MINT);
+            setConnectionUi("متصل با IKEv2", "اتصال رمزگذاری‌شده فعال است.", MINT);
         } else if (ocConnected) {
-            setConnectionUi("متصل با OpenConnect", "سرور " + selectedHost(ocServers), MINT);
+            setConnectionUi("متصل با OpenConnect", "اتصال رمزگذاری‌شده فعال است.", MINT);
         } else if (ocState == OpenConnectManagementThread.STATE_USER_PROMPT) {
             setConnectionUi("تکمیل ورود OpenConnect", "فرم ورود همین‌جا باز شده.", BLUE);
         } else if (ikeConnecting || ikeStartRequested) {
-            setConnectionUi("در حال اتصال با IKEv2…", "در حال مذاکره با سرور.", BLUE);
+            setConnectionUi("در حال اتصال با IKEv2…", "در حال مذاکره با سرور · " + connectElapsedText(), BLUE);
         } else if (ocState == OpenConnectManagementThread.STATE_CONNECTING ||
                 ocState == OpenConnectManagementThread.STATE_AUTHENTICATING ||
                 ocState == OpenConnectManagementThread.STATE_AUTHENTICATED) {
-            setConnectionUi("در حال اتصال با OpenConnect…", openConnectStateLabel(ocState), BLUE);
+            setConnectionUi("در حال اتصال با OpenConnect…",
+                    openConnectStateLabel(ocState) + " · " + connectElapsedText(), BLUE);
+        } else if (attemptSequenceActive) {
+            setConnectionUi("در حال اتصال…", "سرور بعدی رو امتحان می‌کنیم · " + connectElapsedText(), BLUE);
+        } else if (accountCheckInFlight) {
+            setConnectionUi("در حال بررسی حساب…", "چند لحظه صبر کن؛ بعد خودکار وصل می‌شویم.", BLUE);
         } else if (ike == VpnProfileState.STATE_FAILED) {
             setConnectionUi("اتصال IKEv2 برقرار نشد", connectionError.isEmpty()
                     ? "سرور یا شبکهٔ گوشی پاسخ نداد." : connectionError, 0xFFFF8998);
         } else if (!connectionError.isEmpty()) {
             setConnectionUi("اتصال برقرار نشد", connectionError, 0xFFFF8998);
+        } else if (manualHintUntil > SystemClock.elapsedRealtime()) {
+            setConnectionUi("انتخاب روش و سرور", "از فهرست پایین یکی را انتخاب کن.", BLUE);
         } else {
             setConnectionUi("آمادهٔ اتصال", manualMode
                     ? "روش و سرور رو از فهرست پایین انتخاب کن."
@@ -1983,16 +2233,46 @@ public class LimooDashboardActivity extends Activity {
             ocButton.setEnabled(!busy);
         }
         if (connectButton != null) {
-            boolean active = ikeConnected || ikeConnecting || ocConnected ||
-                    ocState != OpenConnectManagementThread.STATE_DISCONNECTED || ikeStartRequested;
-            int color = ikeConnected || ocConnected ? MINT :
-                    connectionError.isEmpty() ? BLUE : 0xFFB94358;
+            boolean checking = accountCheckInFlight && !connected;
+            boolean connecting = !connected && (attemptSequenceActive || ikeStartRequested || ikeConnecting ||
+                    ocState == OpenConnectManagementThread.STATE_CONNECTING ||
+                    ocState == OpenConnectManagementThread.STATE_AUTHENTICATING ||
+                    ocState == OpenConnectManagementThread.STATE_AUTHENTICATED ||
+                    ocState == OpenConnectManagementThread.STATE_USER_PROMPT);
+            boolean active = connecting || checking;
+            int color = connected ? MINT : active ? BLUE : connectionError.isEmpty() ? BLUE : 0xFFB94358;
             connectButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(color));
             if (connectionRing != null) connectionRing.setBackground(ring(color));
-            connectButton.setContentDescription(LimooUi.text(this, active ? "قطع اتصال VPN" :
+            String caption;
+            if (connected) caption = "قطع اتصال";
+            else if (checking) caption = "بررسی حساب";
+            else if (connecting) caption = "در حال اتصال";
+            else if (!connectionError.isEmpty()) caption = "تلاش دوباره";
+            else if (manualMode) caption = "انتخاب سرور";
+            else caption = "اتصال";
+            setUiText(connectButton, caption);
+            connectButton.setContentDescription(LimooUi.text(this, connected ? "قطع اتصال VPN" :
+                    active ? "اتصال در حال انجام؛ برای لغو دکمه را نگه دار" :
                     manualMode ? "نمایش روش‌ها و سرورها" : "اتصال خودکار VPN"));
-            connectButton.setEnabled(!busy && accountStatusVerified);
-            if (connectionPowerIcon != null) connectionPowerIcon.setAlpha(connectButton.isEnabled() ? 1f : 0.55f);
+            connectButton.setEnabled(!isFinishing());
+            if (connectionProgress != null) connectionProgress.setVisibility(active ? View.VISIBLE : View.GONE);
+            if (connectionPowerIcon != null) {
+                connectionPowerIcon.setVisibility(active ? View.INVISIBLE : View.VISIBLE);
+                connectionPowerIcon.setAlpha(1f);
+            }
+            setConnectionPulse(active);
+            if (connectionActionLabel != null) {
+                String label;
+                if (connected) label = "برای قطع اتصال بزن";
+                else if (checking) label = "در حال بررسی حساب و اعتبار…";
+                else if (connecting) label = attemptSequenceActive ? "در حال اتصال… · برای لغو نگه دار" : "در حال اتصال…";
+                else if (manualMode) label = "برای دیدن سرورها بزن";
+                else if (!connectionError.isEmpty()) label = "برای تلاش دوباره بزن";
+                else label = "برای اتصال بزن";
+                setUiText(connectionActionLabel, label);
+                connectionActionLabel.setTextColor(connected ? MINT : active ? BLUE :
+                        connectionError.isEmpty() ? MUTED : 0xFFFF8998);
+            }
         }
         String shortcutState = connected ? LimooConnectionShortcut.CONNECTED :
                 (ikeConnecting || ikeStartRequested || attemptSequenceActive ||
@@ -2007,6 +2287,127 @@ public class LimooDashboardActivity extends Activity {
                 connectionError.isEmpty() ? "" : "error";
         LimooConnectionShortcut.publish(this, shortcutState, shortcutDetail);
         if (refreshButton != null) refreshButton.setEnabled(!busy);
+    }
+
+    private void setConnectionPulse(boolean active) {
+        if (connectionRing == null) return;
+        if (active) {
+            if (connectionPulse == null) {
+                connectionPulse = ObjectAnimator.ofFloat(connectionRing, View.ALPHA, 0.45f, 1f);
+                connectionPulse.setDuration(650);
+                connectionPulse.setRepeatMode(ValueAnimator.REVERSE);
+                connectionPulse.setRepeatCount(ValueAnimator.INFINITE);
+            }
+            if (!connectionPulse.isStarted()) connectionPulse.start();
+        } else {
+            if (connectionPulse != null && connectionPulse.isStarted()) connectionPulse.cancel();
+            connectionRing.setAlpha(1f);
+        }
+    }
+
+    private void setDesiredConnection(boolean value) {
+        desiredConnection = value;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("desired_connection", value).apply();
+        if (!value) cancelAutoReconnect();
+    }
+
+    private void cancelAutoReconnect() {
+        reconnectScheduled = false;
+        stateHandler.removeCallbacks(reconnectRunnable);
+    }
+
+    private long nextReconnectDelay() {
+        return Math.min(60_000L, 4_000L << Math.min(reconnectAttempts, 4));
+    }
+
+    private void scheduleAutoReconnect(long delayMs) {
+        if (!autoReconnect || !desiredConnection || reconnectScheduled || isFinishing()) return;
+        if (!LimooSession.isAuthenticated()) return;
+        if (account != null) {
+            String blocked = LimooSession.connectionBlockReason(account);
+            if (!blocked.isEmpty()) {
+                setDesiredConnection(false);
+                return;
+            }
+        }
+        long delay = Math.max(1_000L, delayMs);
+        reconnectScheduled = true;
+        reconnectAtElapsed = SystemClock.elapsedRealtime() + delay;
+        stateHandler.removeCallbacks(reconnectRunnable);
+        stateHandler.postDelayed(reconnectRunnable, delay);
+        setConnectionMessage("اتصال قطع شد؛ تلاش برای اتصال مجدد…", "", BLUE);
+    }
+
+    private void attemptAutoReconnect() {
+        reconnectScheduled = false;
+        if (!autoReconnect || !desiredConnection || isFinishing()) return;
+        if (isIkeActive() || isOpenConnectActive() || attemptSequenceActive || busy) return;
+        if (!LimooSession.isAuthenticated()) { goLogin(); return; }
+        if (!accountStatusVerified) {
+            checkAccountQuietly();
+            scheduleAutoReconnect(3_000L);
+            return;
+        }
+        String blocked = LimooSession.connectionBlockReason(account);
+        if (!blocked.isEmpty()) {
+            setDesiredConnection(false);
+            showConnectionError(blocked);
+            return;
+        }
+        reconnectAttempts++;
+        beginAutoReconnectSequence();
+    }
+
+    private void beginAutoReconnectSequence() {
+        attemptQueue.clear();
+        JSONObject last = findServer(lastConnectedProtocol, lastConnectedHost);
+        if (last != null) addAttempt(lastConnectedProtocol, last);
+        if (autoFailover || attemptQueue.isEmpty()) {
+            for (String protocol : new String[]{"ikev2", "ocserv"}) {
+                JSONArray servers = LimooSession.servers(protocol);
+                for (int i = 0; i < servers.length(); i++) {
+                    addAttempt(protocol, servers.optJSONObject(i));
+                }
+            }
+        }
+        if (attemptQueue.isEmpty()) {
+            setDesiredConnection(false);
+            showConnectionError("هیچ سرور فعالی برای این حساب پیدا نشد.");
+            return;
+        }
+        setConnectionMessage("در حال اتصال مجدد…", "", BLUE);
+        startPreparedSequence();
+    }
+
+    private JSONObject findServer(String protocol, String host) {
+        if (host == null || host.isEmpty()) return null;
+        if (!"ikev2".equals(protocol) && !"ocserv".equals(protocol)) return null;
+        JSONArray servers = LimooSession.servers(protocol);
+        for (int i = 0; i < servers.length(); i++) {
+            JSONObject server = servers.optJSONObject(i);
+            if (server != null && host.equalsIgnoreCase(server.optString("host", ""))) return server;
+        }
+        return null;
+    }
+
+    private void trackConnectionTransition(boolean connected, String protocol) {
+        if (connected) {
+            if (!hadConnection) {
+                reconnectAttempts = 0;
+                cancelAutoReconnect();
+                setDesiredConnection(true);
+                lastConnectedProtocol = protocol;
+                lastConnectedHost = selectedHost("ikev2".equals(protocol) ? ikeServers : ocServers);
+                rememberPreferred(lastConnectedProtocol, lastConnectedHost);
+                getPreferences(MODE_PRIVATE).edit()
+                        .putString("last_connected_protocol", lastConnectedProtocol)
+                        .putString("last_connected_host", lastConnectedHost).apply();
+            }
+        } else if (hadConnection && desiredConnection && autoReconnect
+                && !attemptSequenceActive && !busy) {
+            scheduleAutoReconnect(nextReconnectDelay());
+        }
+        hadConnection = connected;
     }
 
     private void requestQuickSettingsTile() {
@@ -2057,7 +2458,7 @@ public class LimooDashboardActivity extends Activity {
             String code = endpoint == null ? "" : endpoint.optString("countryCode", "");
             String rawName = endpoint == null ? "" : endpoint.optString("countryName", "");
             String country = localizedCountry(code, rawName);
-            String label = country.isEmpty() ? selectedHost(spinner) : countryFlag(code) + " " + country;
+            String label = country.isEmpty() ? "" : countryFlag(code) + " " + country;
             connectionCountry.setText(label.isEmpty() ? LimooUi.text(this, "سرور متصل") : label);
         }
     }
@@ -2122,10 +2523,41 @@ public class LimooDashboardActivity extends Activity {
     }
 
     private void refreshServerProbeLabels() {
+        String ikeHost = selectedHost(ikeServers);
+        String ocHost = selectedHost(ocServers);
         updateServerAdapter(ikeServerAdapter, LimooSession.servers("ikev2"));
         updateServerAdapter(ocServerAdapter, LimooSession.servers("ocserv"));
+        selectHost(ikeServers, LimooSession.servers("ikev2"), ikeHost);
+        selectHost(ocServers, LimooSession.servers("ocserv"), ocHost);
         updateProbeText(ikeProbeText, ikeServers);
         updateProbeText(ocProbeText, ocServers);
+    }
+
+    private void restoreSpinnerSelection(Spinner spinner, String protocol, JSONArray servers) {
+        if (!protocol.equals(preferredProtocol)) return;
+        selectHost(spinner, servers, preferredHost);
+    }
+
+    private void selectHost(Spinner spinner, JSONArray servers, String host) {
+        if (spinner == null || host == null || host.isEmpty()) return;
+        for (int i = 0; i < servers.length(); i++) {
+            JSONObject server = servers.optJSONObject(i);
+            if (server != null && host.equalsIgnoreCase(server.optString("host", ""))) {
+                restoringSelection = true;
+                spinner.setSelection(i);
+                restoringSelection = false;
+                return;
+            }
+        }
+    }
+
+    private void rememberPreferred(String protocol, String host) {
+        if (protocol == null || host == null || host.isEmpty()) return;
+        preferredProtocol = protocol;
+        preferredHost = host;
+        getPreferences(MODE_PRIVATE).edit()
+                .putString("preferred_protocol", protocol)
+                .putString("preferred_host", host).apply();
     }
 
     private void updateServerAdapter(ArrayAdapter<String> adapter, JSONArray servers) {
@@ -2226,7 +2658,7 @@ public class LimooDashboardActivity extends Activity {
     }
 
     private String message(Exception e) {
-        return e.getMessage() == null ? "اتصال ناموفق بود؛ دوباره تلاش کن." : e.getMessage();
+        return LimooErrors.friendly(this, e);
     }
 
     private MaterialCardView card() {
@@ -2293,6 +2725,7 @@ public class LimooDashboardActivity extends Activity {
             if (resultCode == RESULT_OK) startIkeSession();
             else {
                 ikeStartRequested = false;
+                setDesiredConnection(false);
                 finishAttemptSequence();
                 showConnectionError("اجازهٔ اتصال IKEv2 داده نشد.");
             }
@@ -2300,6 +2733,7 @@ public class LimooDashboardActivity extends Activity {
             if (resultCode == RESULT_OK) startOpenConnectService();
             else {
                 pendingOcProfile = null;
+                setDesiredConnection(false);
                 AuthFormHandler.clearOneShotCredentials();
                 finishAttemptSequence();
                 showConnectionError("اجازهٔ اتصال VPN داده نشد.");
@@ -2362,6 +2796,7 @@ public class LimooDashboardActivity extends Activity {
 
     @Override protected void onPause() {
         stateHandler.removeCallbacks(statePoll);
+        setConnectionPulse(false);
         if (openConnect != null) {
             openConnect.stopActiveDialog();
             openConnect.unbind();
@@ -2373,6 +2808,7 @@ public class LimooDashboardActivity extends Activity {
     @Override protected void onDestroy() {
         stateHandler.removeCallbacks(statePoll);
         cancelAttemptTimeout();
+        setConnectionPulse(false);
         executor.shutdownNow();
         probeExecutor.shutdownNow();
         super.onDestroy();

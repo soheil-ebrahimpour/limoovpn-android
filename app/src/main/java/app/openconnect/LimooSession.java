@@ -300,7 +300,6 @@ public final class LimooSession {
 
     private static JSONObject readResponse(HttpURLConnection c) throws Exception {
         int code = c.getResponseCode();
-        String contentType = c.getContentType();
         InputStream stream = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
         byte[] bytes;
         try (InputStream in = stream; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
@@ -322,7 +321,7 @@ public final class LimooSession {
                 message = "حجم عکس رسید از محدودیت سرور بیشتر است.";
             else if (detail.startsWith("502") || detail.startsWith("503") || detail.startsWith("504"))
                 message = "سرور موقتاً در دسترس نیست. کمی بعد دوباره تلاش کن.";
-            throw new ApiException(code, message + (contentType == null ? "" : " (" + contentType + ")"));
+            throw new ApiException(code, message);
         }
         if (code < 200 || code >= 300) throw new ApiException(code,
                 body.optString("error", "پاسخ سرور ناموفق بود (" + code + ")."));

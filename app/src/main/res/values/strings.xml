@@ -192,6 +192,7 @@
     <string name="update_up_to_date_message">OConnect %1$s is the latest stable version.</string>
     <string name="update_check_failed_title">Couldn’t check for updates</string>
     <string name="update_check_failed_message">GitHub Releases could not be checked.\n\n%1$s</string>
+    <string name="action_failed_message">This action couldn\'t be completed. Check your internet connection and try again.</string>
     <string name="state_connected_to">Connected to %1$s</string>
     <string name="connected_for">Connected for %1$s</string>
     <string name="connection_status_disconnected">Disconnected</string>
