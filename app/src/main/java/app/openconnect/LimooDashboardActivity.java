@@ -89,12 +89,12 @@ public class LimooDashboardActivity extends Activity {
     private static final int OC_CONSENT = 702;
     private static final int RECEIPT_PICKER = 703;
     private static final long FAILOVER_SECONDS = 15;
-    private static final int INK = 0xFF091326;
-    private static final int SURFACE = 0xFF13233C;
-    private static final int BLUE = 0xFF4E88FF;
-    private static final int MINT = 0xFF62E0C0;
-    private static final int MUTED = 0xFF9DAFC8;
-    private static final int BORDER = 0xFF2A3A53;
+    private static final int INK = LimooGlass.INK;
+    private static final int SURFACE = LimooGlass.GLASS;
+    private static final int BLUE = LimooGlass.BLUE;
+    private static final int MINT = LimooGlass.MINT;
+    private static final int MUTED = LimooGlass.MUTED;
+    private static final int BORDER = LimooGlass.EDGE;
     private static final int TAB_CONNECT = 1101;
     private static final int TAB_ACCOUNT = 1102;
     private static final int TAB_PURCHASE = 1103;
@@ -226,8 +226,9 @@ public class LimooDashboardActivity extends Activity {
         englishUi = LimooUi.isEnglish(this);
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
-        window.setStatusBarColor(INK);
-        window.setNavigationBarColor(INK);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(window, window.getDecorView());
         bars.setAppearanceLightStatusBars(false);
         bars.setAppearanceLightNavigationBars(false);
@@ -257,8 +258,7 @@ public class LimooDashboardActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(englishUi ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL);
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF102343, INK}));
+        root.setBackground(LimooGlass.backdrop(this));
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -270,7 +270,8 @@ public class LimooDashboardActivity extends Activity {
         brandMark.setImageResource(R.drawable.ic_brand_mark_legacy);
         brandMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
         brandMark.setPadding(dp(5), dp(5), dp(5), dp(5));
-        brandMark.setBackground(roundRect(0xFFEAF1FF, dp(14)));
+        brandMark.setBackground(LimooGlass.glass(this, 14, 0xEAF1FF, 0xD9E7FF, 0x66FFFFFF));
+        brandMark.setElevation(dp(3));
         brandMark.setContentDescription("LIMOO VPN logo");
         LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(42), dp(42));
         markParams.setMarginEnd(dp(10));
@@ -286,8 +287,8 @@ public class LimooDashboardActivity extends Activity {
         languageToggle.setOrientation(LinearLayout.HORIZONTAL);
         languageToggle.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         languageToggle.setGravity(Gravity.CENTER);
-        languageToggle.setPadding(dp(10), 0, dp(10), 0);
-        languageToggle.setBackground(roundRect(0xFF1A3553, dp(14)));
+        languageToggle.setPadding(dp(12), 0, dp(12), 0);
+        languageToggle.setBackground(LimooGlass.glassPill(this, 0x1FFFFFFF));
         languageToggle.setClickable(true);
         languageToggle.setFocusable(true);
         languageToggle.setContentDescription(englishUi ? "Switch language to Persian" : "تغییر زبان به انگلیسی");
@@ -465,7 +466,9 @@ public class LimooDashboardActivity extends Activity {
         addTabPage(wrapPage(purchasePage));
         addTabPage(wrapPage(settingsPage));
         setupBottomNavigation();
-        root.addView(bottomNavigation, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams navigationParams = new LinearLayout.LayoutParams(-1, -2);
+        navigationParams.setMargins(dp(12), 0, dp(12), dp(10));
+        root.addView(bottomNavigation, navigationParams);
         applyEdgeInsets(root, header);
         setContentView(root);
         bottomNavigation.setSelectedItemId(TAB_CONNECT);
@@ -485,7 +488,7 @@ public class LimooDashboardActivity extends Activity {
         boolean pending = hasPendingRequest(data.optJSONArray("renewals"));
         if (pending) {
             MaterialCardView pendingCard = card();
-            pendingCard.setCardBackgroundColor(0xFF26334A);
+            LimooGlass.card(pendingCard, this, 26, 0x26FFD479, 0x59FFD479);
             LinearLayout content = vertical(dp(14));
             pendingCard.addView(content);
             content.addView(text("یک درخواستت در حال بررسیه", 15, 0xFFFFD479, true));
@@ -496,10 +499,10 @@ public class LimooDashboardActivity extends Activity {
         }
         addPurchaseActionCard(page, "تمدید همین حساب",
                 "مدت اشتراک رو بیشتر کن و با طرح تازه دوباره شروع کن.",
-                R.drawable.ic_refresh_24, 0xFF163C54, "renewal", pending);
+                R.drawable.ic_refresh_24, 0x2E5AA9FF, "renewal", pending);
         addPurchaseActionCard(page, "خرید حجم اضافه",
                 "حجم بیشتر بگیر؛ تاریخ انقضای فعلی حسابت تغییر نمی‌کنه.",
-                R.drawable.ic_add_24, 0xFF19364E, "topup", pending);
+                R.drawable.ic_add_24, 0x2630D158, "topup", pending);
         MaterialCardView steps = card();
         LinearLayout stepsBody = vertical(dp(16));
         steps.addView(stepsBody);
@@ -550,7 +553,7 @@ public class LimooDashboardActivity extends Activity {
 
     private void addSpeedTestCard(LinearLayout page) {
         MaterialCardView speedCard = card();
-        speedCard.setCardBackgroundColor(0xFF183348);
+        speedCard.setCardBackgroundColor(0x1F30D158);
         LinearLayout body = vertical(dp(14));
         speedCard.addView(body);
         LinearLayout heading = new LinearLayout(this);
@@ -640,6 +643,7 @@ public class LimooDashboardActivity extends Activity {
         purchaseSheet = new BottomSheetDialog(this);
         ScrollView scroller = new ScrollView(this);
         scroller.setFillViewport(false);
+        scroller.setBackground(LimooGlass.sheet(this));
         purchaseSheetBody = vertical(dp(20));
         purchaseSheetBody.setLayoutDirection(englishUi ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL);
         scroller.addView(purchaseSheetBody, new ScrollView.LayoutParams(-1, -2));
@@ -680,15 +684,15 @@ public class LimooDashboardActivity extends Activity {
 
         LinearLayout typeRow = new LinearLayout(this);
         typeRow.setOrientation(LinearLayout.HORIZONTAL);
+        typeRow.setPadding(dp(5), dp(5), dp(5), dp(5));
+        typeRow.setBackground(LimooGlass.glassTrack(this, 20));
         MaterialButton renewType = secondaryButton("تمدید حساب");
         MaterialButton topupType = secondaryButton("خرید حجم اضافه");
-        renewType.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                purchaseType.equals("renewal") ? BLUE : SURFACE));
-        topupType.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                purchaseType.equals("topup") ? BLUE : SURFACE));
-        typeRow.addView(renewType, new LinearLayout.LayoutParams(0, dp(46), 1));
-        LinearLayout.LayoutParams typeTopupParams = new LinearLayout.LayoutParams(0, dp(46), 1);
-        typeTopupParams.setMarginStart(dp(8));
+        LimooGlass.segment(renewType, this, purchaseType.equals("renewal"));
+        LimooGlass.segment(topupType, this, purchaseType.equals("topup"));
+        typeRow.addView(renewType, new LinearLayout.LayoutParams(0, dp(44), 1));
+        LinearLayout.LayoutParams typeTopupParams = new LinearLayout.LayoutParams(0, dp(44), 1);
+        typeTopupParams.setMarginStart(dp(4));
         typeRow.addView(topupType, typeTopupParams);
         LinearLayout.LayoutParams typeRowParams = new LinearLayout.LayoutParams(-1, -2);
         typeRowParams.topMargin = dp(16);
@@ -710,9 +714,9 @@ public class LimooDashboardActivity extends Activity {
                 long id = plan.optLong("id", -1);
                 boolean selected = id == selectedPurchasePlan;
                 MaterialCardView planCard = card();
-                planCard.setStrokeColor(selected ? MINT : 0x664D6A91);
+                planCard.setStrokeColor(selected ? MINT : LimooGlass.EDGE);
                 planCard.setStrokeWidth(dp(selected ? 2 : 1));
-                planCard.setCardBackgroundColor(selected ? 0xFF183B4C : SURFACE);
+                planCard.setCardBackgroundColor(selected ? 0x2630D158 : LimooGlass.GLASS);
                 LinearLayout content = vertical(dp(13));
                 planCard.addView(content);
                 content.addView(text(plan.optString("name", "Plan"), 15, Color.WHITE, true));
@@ -745,19 +749,22 @@ public class LimooDashboardActivity extends Activity {
         boolean cardAvailable = paymentInfo != null && paymentInfo.optBoolean("hasCard", false);
         boolean cryptoAvailable = paymentInfo != null && paymentInfo.optBoolean("hasCrypto", false);
         LinearLayout methodRow = new LinearLayout(this);
+        methodRow.setOrientation(LinearLayout.HORIZONTAL);
+        methodRow.setPadding(dp(5), dp(5), dp(5), dp(5));
+        methodRow.setBackground(LimooGlass.glassTrack(this, 20));
         MaterialButton cardMethod = secondaryButton("کارت‌به‌کارت");
         MaterialButton cryptoMethod = secondaryButton("رمزارز");
         cardMethod.setEnabled(cardAvailable);
         cryptoMethod.setEnabled(cryptoAvailable);
-        cardMethod.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                "card".equals(purchaseMethod) ? BLUE : SURFACE));
-        cryptoMethod.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                "crypto".equals(purchaseMethod) ? BLUE : SURFACE));
-        methodRow.addView(cardMethod, new LinearLayout.LayoutParams(0, dp(48), 1));
-        LinearLayout.LayoutParams cryptoParams = new LinearLayout.LayoutParams(0, dp(48), 1);
-        cryptoParams.setMarginStart(dp(8));
+        LimooGlass.segment(cardMethod, this, "card".equals(purchaseMethod));
+        LimooGlass.segment(cryptoMethod, this, "crypto".equals(purchaseMethod));
+        methodRow.addView(cardMethod, new LinearLayout.LayoutParams(0, dp(44), 1));
+        LinearLayout.LayoutParams cryptoParams = new LinearLayout.LayoutParams(0, dp(44), 1);
+        cryptoParams.setMarginStart(dp(4));
         methodRow.addView(cryptoMethod, cryptoParams);
-        purchaseSheetBody.addView(methodRow);
+        LinearLayout.LayoutParams methodRowParams = new LinearLayout.LayoutParams(-1, -2);
+        methodRowParams.topMargin = dp(10);
+        purchaseSheetBody.addView(methodRow, methodRowParams);
         cardMethod.setOnClickListener(v -> selectPaymentMethod("card"));
         cryptoMethod.setOnClickListener(v -> selectPaymentMethod("crypto"));
 
@@ -816,7 +823,7 @@ public class LimooDashboardActivity extends Activity {
 
     private void addPaymentDetails() {
         MaterialCardView details = card();
-        details.setCardBackgroundColor(purchaseMethod.equals("crypto") ? 0xFF1D3845 : 0xFF23334A);
+        details.setCardBackgroundColor(purchaseMethod.equals("crypto") ? 0x2630D158 : 0x263B82F6);
         LinearLayout content = vertical(dp(14));
         details.addView(content);
         String label = paymentQuote == null ? LimooUi.text(this, "در حال محاسبهٔ مبلغ…")
@@ -959,11 +966,10 @@ public class LimooDashboardActivity extends Activity {
         button.setText(LimooUi.text(this, label));
         button.setTextColor(Color.WHITE);
         button.setTextSize(14);
-        button.setCornerRadius(dp(16));
-        button.setMinHeight(dp(48));
+        button.setMinHeight(dp(50));
         button.setInsetTop(0);
         button.setInsetBottom(0);
-        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(BLUE));
+        LimooGlass.primaryButton(button, this);
         return button;
     }
 
@@ -985,16 +991,16 @@ public class LimooDashboardActivity extends Activity {
     private void setupBottomNavigation() {
         bottomNavigation = new BottomNavigationView(this);
         bottomNavigation.setLayoutDirection(englishUi ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL);
-        bottomNavigation.setBackgroundColor(SURFACE);
+        bottomNavigation.setBackground(LimooGlass.glass(this, 26, 0x2EFFFFFF, 0x14FFFFFF, LimooGlass.EDGE));
         bottomNavigation.setLabelVisibilityMode(BottomNavigationView.LABEL_VISIBILITY_LABELED);
         bottomNavigation.setItemHorizontalTranslationEnabled(false);
-        bottomNavigation.setElevation(dp(12));
+        bottomNavigation.setElevation(dp(10));
         int[][] navStates = new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}};
-        int[] navColors = new int[]{MINT, MUTED};
+        int[] navColors = new int[]{Color.WHITE, MUTED};
         android.content.res.ColorStateList navTint = new android.content.res.ColorStateList(navStates, navColors);
         bottomNavigation.setItemIconTintList(navTint);
         bottomNavigation.setItemTextColor(navTint);
-        bottomNavigation.setItemActiveIndicatorColor(android.content.res.ColorStateList.valueOf(0xFF214052));
+        bottomNavigation.setItemActiveIndicatorColor(android.content.res.ColorStateList.valueOf(0x33FFFFFF));
         Menu menu = bottomNavigation.getMenu();
         menu.add(Menu.NONE, TAB_CONNECT, 0, LimooUi.text(this, "اتصال")).setIcon(R.drawable.ic_power_settings_new_24);
         menu.add(Menu.NONE, TAB_ACCOUNT, 1, LimooUi.text(this, "حساب")).setIcon(R.drawable.ic_account_24);
@@ -1015,7 +1021,9 @@ public class LimooDashboardActivity extends Activity {
             Insets safe = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() |
                     WindowInsetsCompat.Type.displayCutout());
             header.setPadding(dp(16) + safe.left, dp(8) + safe.top, dp(16) + safe.right, dp(8));
-            bottomNavigation.setPadding(safe.left, 0, safe.right, safe.bottom);
+            LinearLayout.LayoutParams navigation = (LinearLayout.LayoutParams) bottomNavigation.getLayoutParams();
+            navigation.setMargins(dp(12) + safe.left, 0, dp(12) + safe.right, dp(10) + safe.bottom);
+            bottomNavigation.setLayoutParams(navigation);
             return windowInsets;
         });
         ViewCompat.requestApplyInsets(root);
@@ -1117,7 +1125,7 @@ public class LimooDashboardActivity extends Activity {
         button.setMinHeight(dp(48));
         button.setInsetTop(0);
         button.setInsetBottom(0);
-        button.setCornerRadius(dp(14));
+        LimooGlass.secondaryButton(button, this);
         return button;
     }
 
@@ -1191,9 +1199,8 @@ public class LimooDashboardActivity extends Activity {
 
     private void addConnectionStatusCard(LinearLayout page) {
         MaterialCardView statusCard = card();
-        statusCard.setCardBackgroundColor(0xFF142744);
-        statusCard.setStrokeColor(0x66445F83);
-        statusCard.setRadius(dp(28));
+        LimooGlass.card(statusCard, this, 32, 0x2EFFFFFF, 0x52FFFFFF);
+        statusCard.setCardElevation(dp(5));
         LinearLayout body = vertical(dp(20));
         statusCard.addView(body);
         LinearLayout row = new LinearLayout(this);
@@ -1226,12 +1233,21 @@ public class LimooDashboardActivity extends Activity {
         durationParams.topMargin = dp(12);
         body.addView(connectionDuration, durationParams);
 
+        FrameLayout powerScene = new FrameLayout(this);
+        powerScene.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        LinearLayout.LayoutParams powerSceneParams = new LinearLayout.LayoutParams(-1, dp(184));
+        powerSceneParams.topMargin = dp(2);
+        body.addView(powerScene, powerSceneParams);
+        View powerGlow = new View(this);
+        powerGlow.setBackground(LimooGlass.glow(this, 0x663B82F6));
+        powerGlow.setAlpha(.9f);
+        FrameLayout.LayoutParams glowParams = new FrameLayout.LayoutParams(dp(232), dp(232), Gravity.CENTER);
+        powerScene.addView(powerGlow, glowParams);
+
         FrameLayout powerWrap = new FrameLayout(this);
         powerWrap.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        LinearLayout.LayoutParams powerWrapParams = new LinearLayout.LayoutParams(dp(156), dp(156));
-        powerWrapParams.gravity = Gravity.CENTER_HORIZONTAL;
-        powerWrapParams.topMargin = dp(8);
-        body.addView(powerWrap, powerWrapParams);
+        powerScene.addView(powerWrap,
+                new FrameLayout.LayoutParams(dp(156), dp(156), Gravity.CENTER));
         connectionRing = new View(this);
         connectionRing.setBackground(ring(MINT));
         powerWrap.addView(connectionRing, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
@@ -1252,6 +1268,8 @@ public class LimooDashboardActivity extends Activity {
         connectButton.setMinimumHeight(dp(128));
         connectButton.setContentDescription(LimooUi.text(this, "اتصال خودکار"));
         connectButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(BLUE));
+        connectButton.setStrokeColor(android.content.res.ColorStateList.valueOf(0x4DFFFFFF));
+        connectButton.setStrokeWidth(dp(1));
         connectButton.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             onPrimaryConnectClick();
@@ -1322,8 +1340,8 @@ public class LimooDashboardActivity extends Activity {
     private void addConnectionModeSelector(LinearLayout page) {
         LinearLayout modes = new LinearLayout(this);
         modes.setOrientation(LinearLayout.HORIZONTAL);
-        modes.setPadding(dp(4), dp(4), dp(4), dp(4));
-        modes.setBackground(roundRect(SURFACE, dp(16)));
+        modes.setPadding(dp(5), dp(5), dp(5), dp(5));
+        modes.setBackground(LimooGlass.glassTrack(this, 20));
         autoModeButton = new MaterialButton(this);
         setUiText(autoModeButton, "اتصال خودکار");
         manualModeButton = new MaterialButton(this);
@@ -1332,7 +1350,7 @@ public class LimooDashboardActivity extends Activity {
             button.setMinHeight(dp(44));
             button.setInsetTop(0);
             button.setInsetBottom(0);
-            button.setCornerRadius(dp(12));
+            button.setCornerRadius(dp(14));
             button.setTextSize(12);
             button.setTextColor(Color.WHITE);
         }
@@ -1357,8 +1375,8 @@ public class LimooDashboardActivity extends Activity {
 
     private void updateConnectionModeUi() {
         if (autoModeButton != null) {
-            autoModeButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(manualMode ? SURFACE : BLUE));
-            manualModeButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(manualMode ? BLUE : SURFACE));
+            LimooGlass.segment(autoModeButton, this, !manualMode);
+            LimooGlass.segment(manualModeButton, this, manualMode);
         }
         if (protocolSection != null) protocolSection.setVisibility(manualMode ? View.VISIBLE : View.GONE);
         if (failoverCard != null) failoverCard.setVisibility(manualMode ? View.GONE : View.VISIBLE);
@@ -1624,8 +1642,8 @@ public class LimooDashboardActivity extends Activity {
         heading.addView(protocolName, new LinearLayout.LayoutParams(0, -2, 1));
         TextView state = text("آماده", 11, MUTED, true);
         state.setGravity(Gravity.CENTER);
-        state.setPadding(dp(8), dp(4), dp(8), dp(4));
-        state.setBackground(roundRect(0xFF20334E, dp(12)));
+        state.setPadding(dp(9), dp(4), dp(9), dp(4));
+        state.setBackground(LimooGlass.glassPill(this, 0x24FFFFFF));
         LinearLayout.LayoutParams stateParams = new LinearLayout.LayoutParams(-2, -2);
         stateParams.setMarginStart(dp(8));
         heading.addView(state, stateParams);
@@ -1667,12 +1685,14 @@ public class LimooDashboardActivity extends Activity {
                 view.setTextColor(Color.WHITE);
                 view.setTextSize(13);
                 view.setPadding(dp(14), dp(12), dp(14), dp(12));
-                view.setBackgroundColor(SURFACE);
+                view.setBackgroundColor(0xFF0E1C33);
                 return view;
             }
         };
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinner.setAdapter(adapter);
+        spinner.setBackground(LimooGlass.glass(this, 16));
+        spinner.setPadding(dp(6), 0, dp(6), 0);
         spinner.setContentDescription(LimooUi.text(this, "انتخاب سرور ") + title);
         LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(-1, dp(48));
         spinnerParams.topMargin = dp(12);
@@ -1686,10 +1706,10 @@ public class LimooDashboardActivity extends Activity {
         MaterialButton button = new MaterialButton(this);
         button.setText(LimooUi.text(this, "اتصال"));
         button.setTextSize(14);
-        button.setCornerRadius(dp(14));
         button.setMinHeight(dp(50));
         button.setInsetTop(0);
         button.setInsetBottom(0);
+        LimooGlass.primaryButton(button, this);
         LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-1, dp(50));
         buttonParams.topMargin = dp(10);
         body.addView(button, buttonParams);
@@ -2663,11 +2683,7 @@ public class LimooDashboardActivity extends Activity {
 
     private MaterialCardView card() {
         MaterialCardView view = new MaterialCardView(this);
-        view.setCardBackgroundColor(SURFACE);
-        view.setStrokeColor(0x664D6A91);
-        view.setStrokeWidth(dp(1));
-        view.setRadius(dp(22));
-        view.setCardElevation(dp(3));
+        LimooGlass.card(view, this);
         return view;
     }
 

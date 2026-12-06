@@ -52,16 +52,31 @@ public class LimooLoginActivity extends Activity {
 
     private void setBars() {
         Window window = getWindow();
-        window.setStatusBarColor(Color.rgb(12, 28, 51));
-        window.setNavigationBarColor(Color.rgb(9, 19, 38));
-        window.getDecorView().setSystemUiVisibility(0);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false);
+        androidx.core.view.WindowInsetsControllerCompat bars =
+                androidx.core.view.WindowCompat.getInsetsController(window, window.getDecorView());
+        bars.setAppearanceLightStatusBars(false);
+        bars.setAppearanceLightNavigationBars(false);
+    }
+
+    private void applyInsets(View root) {
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (view, windowInsets) -> {
+            androidx.core.graphics.Insets safe = windowInsets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                            | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            return windowInsets;
+        });
+        androidx.core.view.ViewCompat.requestApplyInsets(root);
     }
 
     private View buildPage() {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.rgb(16, 35, 67), Color.rgb(9, 19, 38)}));
+        scroll.setBackground(LimooGlass.backdrop(this));
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setLayoutDirection(LimooUi.isEnglish(this) ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL);
@@ -71,8 +86,8 @@ public class LimooLoginActivity extends Activity {
 
         TextView languageToggle = text(LimooUi.isEnglish(this) ? "فارسی" : "English", 12, 0xFF5A9BFF, true);
         languageToggle.setGravity(Gravity.CENTER);
-        languageToggle.setPadding(dp(10), 0, dp(10), 0);
-        languageToggle.setBackground(roundRect(0xFF1A3553, dp(14)));
+        languageToggle.setPadding(dp(14), 0, dp(14), 0);
+        languageToggle.setBackground(LimooGlass.glassPill(this, 0x1FFFFFFF));
         languageToggle.setClickable(true);
         languageToggle.setFocusable(true);
         LinearLayout.LayoutParams languageParams = new LinearLayout.LayoutParams(-2, dp(40));
@@ -87,17 +102,18 @@ public class LimooLoginActivity extends Activity {
         logo.setImageResource(R.drawable.ic_brand_mark_legacy);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         logo.setPadding(dp(6), dp(7), dp(6), dp(7));
-        logo.setBackground(roundRect(0xFFEAF1FF, dp(22)));
-        logo.setElevation(dp(8));
+        logo.setBackground(LimooGlass.glass(this, 24, 0xEAF1FF, 0xD9E7FF, 0x66FFFFFF));
+        logo.setElevation(dp(10));
         content.addView(logo, new LinearLayout.LayoutParams(dp(104), dp(82)));
 
         TextView title = text("اتصال امن، ساده و یک‌جا", 24, Color.WHITE, true);
         title.setGravity(Gravity.CENTER); title.setPadding(0, dp(24), 0, dp(7)); content.addView(title);
-        TextView subtitle = text("برای ادامه وارد حساب LimooVPN شو", 14, 0xFF9DAFC8, false);
+        TextView subtitle = text("برای ادامه وارد حساب LimooVPN شو", 14, LimooGlass.MUTED, false);
         subtitle.setGravity(Gravity.CENTER); content.addView(subtitle);
 
         MaterialCardView card = new MaterialCardView(this);
-        card.setCardBackgroundColor(0xFF13233C); card.setRadius(dp(22)); card.setCardElevation(dp(3));
+        LimooGlass.card(card, this, 28, 0x2EFFFFFF, 0x52FFFFFF);
+        card.setCardElevation(dp(6));
         LinearLayout fields = new LinearLayout(this); fields.setOrientation(LinearLayout.VERTICAL); fields.setPadding(dp(18), dp(18), dp(18), dp(18));
         card.addView(fields);
         content.addView(card, new LinearLayout.LayoutParams(-1, -2) {{ topMargin = dp(26); }});
@@ -119,30 +135,36 @@ public class LimooLoginActivity extends Activity {
             fields.addView(retry, 1, matchWrap());
         }
 
-        TextInputLayout userLayout = new TextInputLayout(this); userLayout.setHint(LimooUi.text(this, "نام کاربری")); userLayout.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);
-        usernameInput = new TextInputEditText(this); usernameInput.setSingleLine(true); usernameInput.setTextColor(Color.WHITE); usernameInput.setTextDirection(View.TEXT_DIRECTION_LTR); usernameInput.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); userLayout.addView(usernameInput);
+        TextInputLayout userLayout = new TextInputLayout(this); userLayout.setHint(LimooUi.text(this, "نام کاربری")); LimooGlass.input(userLayout, this);
+        usernameInput = new TextInputEditText(this); usernameInput.setSingleLine(true); usernameInput.setTextColor(Color.WHITE); usernameInput.setTextDirection(View.TEXT_DIRECTION_LTR); usernameInput.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        // Autofill often injects the phone number as the username, which the portal rejects.
+        usernameInput.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        usernameInput.setAutofillHints(new String[0]);
+        userLayout.addView(usernameInput);
         fields.addView(userLayout, matchWrap());
 
-        TextInputLayout passLayout = new TextInputLayout(this); passLayout.setHint(LimooUi.text(this, "رمز عبور حساب")); passLayout.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);
+        TextInputLayout passLayout = new TextInputLayout(this); passLayout.setHint(LimooUi.text(this, "رمز عبور حساب")); LimooGlass.input(passLayout, this);
         passLayout.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
         passwordInput = new TextInputEditText(this); passwordInput.setSingleLine(true); passwordInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); passwordInput.setTextColor(Color.WHITE); passwordInput.setTextDirection(View.TEXT_DIRECTION_LTR); passwordInput.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); passLayout.addView(passwordInput);
         LinearLayout.LayoutParams passParams = matchWrap(); passParams.topMargin = dp(14); fields.addView(passLayout, passParams);
 
         errorText = text("", 13, 0xFFFF8998, false); errorText.setVisibility(View.GONE);
         fields.addView(errorText, matchWrap());
-        loginButton = new MaterialButton(this); loginButton.setText(LimooUi.text(this, "ورود به حساب")); loginButton.setTextSize(15); loginButton.setCornerRadius(dp(15));
-        LinearLayout.LayoutParams buttonParams = matchWrap(); buttonParams.height = dp(52); buttonParams.topMargin = dp(16); fields.addView(loginButton, buttonParams);
+        loginButton = new MaterialButton(this); loginButton.setText(LimooUi.text(this, "ورود به حساب")); loginButton.setTextSize(15); loginButton.setInsetTop(0); loginButton.setInsetBottom(0);
+        LimooGlass.primaryButton(loginButton, this);
+        LinearLayout.LayoutParams buttonParams = matchWrap(); buttonParams.height = dp(52); buttonParams.topMargin = dp(18); fields.addView(loginButton, buttonParams);
         loginButton.setOnClickListener(v -> login());
         passwordInput.setOnEditorActionListener((v, actionId, event) -> { login(); return true; });
 
-        TextView privacy = text("اطلاعات ورود فقط روی همین گوشی و به‌صورت رمزنگاری‌شده نگه‌داری می‌شه.", 11, 0xFF9DAFC8, false);
-        privacy.setGravity(Gravity.CENTER); privacy.setPadding(dp(14), dp(17), dp(14), 0); content.addView(privacy);
+        TextView privacy = text("اطلاعات ورود فقط روی همین گوشی و به‌صورت رمزنگاری‌شده نگه‌داری می‌شه.", 11, LimooGlass.MUTED_DIM, false);
+        privacy.setGravity(Gravity.CENTER); privacy.setPadding(dp(14), dp(18), dp(14), 0); content.addView(privacy);
         for (int i = 0; i < content.getChildCount(); i++) {
             View child = content.getChildAt(i);
             child.setAlpha(0f);
             child.setTranslationY(dp(12));
             child.animate().alpha(1f).translationY(0f).setStartDelay(i * 55L).setDuration(360L).start();
         }
+        applyInsets(scroll);
         return scroll;
     }
 
@@ -167,20 +189,20 @@ public class LimooLoginActivity extends Activity {
         page.setLayoutDirection(LimooUi.isEnglish(this) ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL);
         page.setGravity(Gravity.CENTER);
         page.setPadding(dp(28), dp(24), dp(28), dp(24));
-        page.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.rgb(16, 35, 67), Color.rgb(9, 19, 38)}));
+        page.setBackground(LimooGlass.backdrop(this));
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_brand_mark_legacy);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         logo.setPadding(dp(6), dp(7), dp(6), dp(7));
-        logo.setBackground(roundRect(0xFFEAF1FF, dp(22)));
+        logo.setBackground(LimooGlass.glass(this, 24, 0xEAF1FF, 0xD9E7FF, 0x66FFFFFF));
+        logo.setElevation(dp(10));
         page.addView(logo, new LinearLayout.LayoutParams(dp(100), dp(78)));
         TextView title = text("در حال بررسی حسابت…", 19, Color.WHITE, true);
         title.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams titleParams = matchWrap();
         titleParams.topMargin = dp(22);
         page.addView(title, titleParams);
-        TextView detail = text("چند لحظه صبر کن.", 13, 0xFF9DAFC8, false);
+        TextView detail = text("چند لحظه صبر کن.", 13, LimooGlass.MUTED, false);
         detail.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams detailParams = matchWrap();
         detailParams.topMargin = dp(8);
@@ -188,7 +210,9 @@ public class LimooLoginActivity extends Activity {
         android.widget.ProgressBar progress = new android.widget.ProgressBar(this);
         LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(dp(34), dp(34));
         progressParams.topMargin = dp(22);
+        progressParams.gravity = Gravity.CENTER_HORIZONTAL;
         page.addView(progress, progressParams);
+        applyInsets(page);
         return page;
     }
 
