@@ -679,10 +679,11 @@ public class OpenConnectManagementThread implements Runnable, OpenVPNManagement 
 	}
 
 	private void errorAlert(String message) {
-		setState(STATE_USER_PROMPT);
-		mOpenVPNService.promptUser(new ErrorDialog(mPrefs,
-				mContext.getString(R.string.error_connection_failed),
-				message));
+		// Limoo surfaces connection failures through its own friendly, country-level UI.
+		// Keep the legacy dialog out of the flow: it can expose hostnames, ports and
+		// exception text, which must never reach the user.
+		log("connection error: " + message);
+		setState(STATE_DISCONNECTED);
 	}
 
 	private void errorAlert() {

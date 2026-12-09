@@ -135,8 +135,15 @@ public class LimooLoginActivity extends Activity {
             fields.addView(retry, 1, matchWrap());
         }
 
+        // The field shell follows the UI language (RTL in Persian, LTR in English), while the
+        // credential text itself stays LTR. Keeping the shell and the input on the same layout
+        // direction is what makes Material reserve room for the password eye icon; forcing the
+        // input to LTR in an RTL shell used to push typed characters underneath the icon.
+        int fieldDirection = LimooUi.isEnglish(this) ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL;
+
         TextInputLayout userLayout = new TextInputLayout(this); userLayout.setHint(LimooUi.text(this, "نام کاربری")); LimooGlass.input(userLayout, this);
-        usernameInput = new TextInputEditText(this); usernameInput.setSingleLine(true); usernameInput.setTextColor(Color.WHITE); usernameInput.setTextDirection(View.TEXT_DIRECTION_LTR); usernameInput.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        userLayout.setLayoutDirection(fieldDirection);
+        usernameInput = new TextInputEditText(this); usernameInput.setSingleLine(true); usernameInput.setTextColor(Color.WHITE); usernameInput.setTextDirection(View.TEXT_DIRECTION_LTR);
         // Autofill often injects the phone number as the username, which the portal rejects.
         usernameInput.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         usernameInput.setAutofillHints(new String[0]);
@@ -144,8 +151,10 @@ public class LimooLoginActivity extends Activity {
         fields.addView(userLayout, matchWrap());
 
         TextInputLayout passLayout = new TextInputLayout(this); passLayout.setHint(LimooUi.text(this, "رمز عبور حساب")); LimooGlass.input(passLayout, this);
+        passLayout.setLayoutDirection(fieldDirection);
+        passLayout.setEndIconTintList(android.content.res.ColorStateList.valueOf(0xFFA7B5C9));
         passLayout.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
-        passwordInput = new TextInputEditText(this); passwordInput.setSingleLine(true); passwordInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); passwordInput.setTextColor(Color.WHITE); passwordInput.setTextDirection(View.TEXT_DIRECTION_LTR); passwordInput.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); passLayout.addView(passwordInput);
+        passwordInput = new TextInputEditText(this); passwordInput.setSingleLine(true); passwordInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); passwordInput.setTextColor(Color.WHITE); passwordInput.setTextDirection(View.TEXT_DIRECTION_LTR); passLayout.addView(passwordInput);
         LinearLayout.LayoutParams passParams = matchWrap(); passParams.topMargin = dp(14); fields.addView(passLayout, passParams);
 
         errorText = text("", 13, 0xFFFF8998, false); errorText.setVisibility(View.GONE);

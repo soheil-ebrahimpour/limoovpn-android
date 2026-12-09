@@ -63,12 +63,26 @@ final class LimooShortcutController {
 
                 JSONArray ikeServers = LimooSession.servers("ikev2");
                 JSONArray ocServers = LimooSession.servers("ocserv");
-                boolean useIke = ikeServers.length() > 0;
-                JSONObject server = chooseReachable(useIke ? ikeServers : ocServers);
+                String rememberedProtocol = LimooConnectionMemory.protocol(tileService);
+                String rememberedHost = LimooConnectionMemory.host(tileService);
+                JSONObject remembered = findServer(rememberedProtocol, rememberedHost);
+                String protocol;
+                JSONObject server;
+                if (remembered != null) {
+                    // The tile mirrors the last endpoint that actually connected, so it never
+                    // surprises the user by silently returning to an app default.
+                    protocol = rememberedProtocol;
+                    server = remembered;
+                } else {
+                    boolean useIke = ikeServers.length() > 0;
+                    protocol = useIke ? "ikev2" : "ocserv";
+                    server = chooseReachable(useIke ? ikeServers : ocServers);
+                }
                 if (server == null) throw new IllegalStateException("هیچ سرور فعالی برای حسابت پیدا نشد.");
-                if (useIke) connectIke(tileService, account, server);
+                if ("ikev2".equals(protocol)) connectIke(tileService, account, server);
                 else connectOpenConnect(tileService, account, server);
             } catch (Exception error) {
+                LimooConnectionMemory.clearPending(tileService);
                 LimooConnectionShortcut.publish(tileService,
                         LimooConnectionShortcut.DISCONNECTED, "error");
                 open(tileService, false, LimooErrors.friendly(tileService, error));
@@ -92,9 +106,11 @@ final class LimooShortcutController {
             } catch (Exception ignored) { }
         }
         if (ikeConnected) {
+            LimooConnectionMemory.confirmPending(context);
             LimooConnectionShortcut.publish(context, LimooConnectionShortcut.CONNECTED, "ikev2");
             return;
         } else if (openConnectState == app.openconnect.core.OpenConnectManagementThread.STATE_CONNECTED) {
+            LimooConnectionMemory.confirmPending(context);
             LimooConnectionShortcut.publish(context, LimooConnectionShortcut.CONNECTED, "ocserv");
             return;
         } else if (ikeConnecting || openConnectState != app.openconnect.core.OpenConnectManagementThread.STATE_DISCONNECTED) {
@@ -110,11 +126,13 @@ final class LimooShortcutController {
                 ikeConnected = caps != null && caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN);
             }
             if (ikeConnected) {
+                LimooConnectionMemory.confirmPending(context);
                 LimooConnectionShortcut.publish(context, LimooConnectionShortcut.CONNECTED, "ikev2");
                 return;
             }
         }
         LimooConnectionShortcut.publish(context, LimooConnectionShortcut.DISCONNECTED, ikeFailed ? "error" : "");
+        if (ikeFailed) LimooConnectionMemory.clearPending(context);
     }
 
     private static boolean isIkeActive(Context context) {
@@ -135,6 +153,7 @@ final class LimooShortcutController {
     }
 
     private static void disconnect(Context context, String detail) {
+        LimooConnectionMemory.setDesired(context, false);
         if ("ocserv".equals(detail)) {
             Intent stop = new Intent(context, OpenVpnService.class).setAction(OpenVpnService.ACTION_STOP_LIMOO);
             context.startService(stop);
@@ -143,6 +162,17 @@ final class LimooShortcutController {
             if (manager != null) manager.stopProvisionedVpnProfile();
         }
         LimooConnectionShortcut.publish(context, LimooConnectionShortcut.DISCONNECTED, "");
+    }
+
+    private static JSONObject findServer(String protocol, String host) {
+        if (host == null || host.isEmpty()) return null;
+        if (!"ikev2".equals(protocol) && !"ocserv".equals(protocol)) return null;
+        JSONArray servers = LimooSession.servers(protocol);
+        for (int i = 0; i < servers.length(); i++) {
+            JSONObject server = servers.optJSONObject(i);
+            if (server != null && host.equalsIgnoreCase(server.optString("host", ""))) return server;
+        }
+        return null;
     }
 
     private static JSONObject chooseReachable(JSONArray servers) {
@@ -178,6 +208,8 @@ final class LimooShortcutController {
             open(context, true, null);
             return;
         }
+        LimooConnectionMemory.markPending(context, "ikev2", host);
+        LimooConnectionMemory.setDesired(context, true);
         manager.startProvisionedVpnProfileSession();
         LimooConnectionShortcut.publish(context, LimooConnectionShortcut.CONNECTING, "ikev2");
     }
@@ -201,6 +233,8 @@ final class LimooShortcutController {
                 .putBoolean("disable_username_caching", true).apply();
         AuthFormHandler.setOneShotCredentials(username, LimooSession.password());
         Intent start = new Intent(context, OpenVpnService.class).putExtra(OpenVpnService.EXTRA_UUID, profile.getUUIDString());
+        LimooConnectionMemory.markPending(context, "ocserv", host);
+        LimooConnectionMemory.setDesired(context, true);
         ContextCompat.startForegroundService(context, start);
         LimooConnectionShortcut.publish(context, LimooConnectionShortcut.CONNECTING, "ocserv");
     }
